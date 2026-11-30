@@ -1,0 +1,17 @@
+{
+  "name": "npm",
+  "dependencies": {
+    "ts-node": {
+      "version": "10.9.2",
+      "overridden": false
+    },
+    "typescript": {
+      "version": "5.8.2",
+      "overridden": false
+    },
+    "yarn": {
+      "version": "1.22.22",
+      "overridden": false
+    }
+  }
+}

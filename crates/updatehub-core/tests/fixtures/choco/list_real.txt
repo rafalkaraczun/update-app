@@ -1,0 +1,17 @@
+chocolatey|2.4.2
+chocolatey-compatibility.extension|1.0.0
+chocolatey-core.extension|1.4.0
+chocolatey-dotnetfx.extension|1.0.1
+chocolatey-visualstudio.extension|1.11.1
+chocolatey-windowsupdate.extension|1.0.5
+dotnetfx|4.8.0.20220524
+KB2919355|1.0.20160915
+KB2919442|1.0.20160915
+KB2999226|1.0.20181019
+KB3033929|1.0.5
+KB3035131|1.0.3
+vcredist140|14.42.34438.20250221
+vcredist2015|14.0.24215.20170201
+visualstudio2019buildtools|16.11.44
+visualstudio2019-workload-vctools|1.0.1
+visualstudio-installer|2.0.3

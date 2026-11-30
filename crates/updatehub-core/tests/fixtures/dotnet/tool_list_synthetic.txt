@@ -1,0 +1,4 @@
+Package Id      Version      Commands
+-------------------------------------
+dotnet-ef       8.0.0        dotnet-ef
+csharpier       0.26.0       dotnet-csharpier

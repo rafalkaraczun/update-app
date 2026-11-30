@@ -1,0 +1,3 @@
+Collecting package metadata (repodata.json): done
+{"actions":{"LINK":[{"name":"numpy","version":"1.26.4"},{"name":"python","version":"3.12.3"},{"name":"newdep","version":"1.0"},{"name":"zlib","version":"1.2.11"}],
+"UNLINK":[{"name":"numpy","version":"1.24.0"},{"name":"python","version":"3.11.5"},{"name":"zlib","version":"1.3.1"}]},"success":true}

@@ -1,0 +1,116 @@
+import { invoke } from "@tauri-apps/api/core";
+
+export type ChangeKind = "patch" | "minor" | "major" | "unknown";
+export type Mode = "auto" | "notify" | "ignore" | "pin";
+
+export interface Outdated {
+  adapter: string;
+  id: string;
+  name: string;
+  current: string;
+  available: string;
+  source: string | null;
+  change: ChangeKind;
+  kind: string | null;
+  informational: boolean;
+}
+
+export interface OutdatedRow extends Outdated {
+  mode: Mode;
+  decision: string;
+}
+
+export interface AdapterReport {
+  id: string;
+  name: string;
+  state: "ok" | "unavailable" | "unsupported" | "error";
+  error: string | null;
+  installed: number | null;
+  outdated: OutdatedRow[];
+  rollback: string;
+}
+
+export interface OpResult {
+  key: string;
+  adapter: string;
+  package: string;
+  from: string;
+  to: string;
+  status: string;
+  commands: string[];
+  message: string;
+}
+
+export interface Rule {
+  mode: Mode;
+  allow_major: boolean;
+  pin_version: string | null;
+}
+
+export interface Schedule {
+  enabled: boolean;
+  check_on_start: boolean;
+  autostart: boolean;
+  notifications: boolean;
+  auto_upgrade: boolean;
+  window_enabled: boolean;
+  window_start: string;
+  window_end: string;
+  allow_on_battery: boolean;
+  allow_metered: boolean;
+}
+
+export interface DepOutdated { name: string; current: string; latest: string; change: ChangeKind; dev: boolean }
+export interface Vuln { package: string; version: string; id: string; severity: string | null; summary: string | null; fix: string | null; source: string }
+export interface EcoReport { kind: string; manifest: string; deps_total: number; outdated: DepOutdated[]; vulns: Vuln[]; notes: string[]; error: string | null }
+export interface ProjectReport { path: string; ecosystems: EcoReport[] }
+export interface Audit { native: boolean; osv: boolean }
+
+export interface Config {
+  projects: string[];
+  audit: Audit;
+  language: string;
+  theme: string;
+  check_interval_hours: number;
+  schedule: Schedule;
+  default_rule: Rule;
+  adapters: Record<string, Rule>;
+  packages: Record<string, Rule>;
+}
+
+export interface OperationRecord {
+  id: number;
+  ts: string;
+  adapter: string;
+  package: string;
+  from_version: string;
+  to_version: string;
+  origin: string;
+  status: string;
+  message: string;
+  commands: string;
+}
+
+export interface CommandRecord {
+  id: number;
+  ts: string;
+  adapter: string;
+  cmdline: string;
+  exit_code: number | null;
+  timed_out: boolean;
+  duration_ms: number;
+  stdout: string;
+  stderr: string;
+}
+
+export const api = {
+  checkAll: () => invoke<AdapterReport[]>("check_all"),
+  upgrade: (items: Outdated[], kind: "selected" | "safe", dryRun: boolean, ignoreRunning = false) =>
+    invoke<OpResult[]>("upgrade", { items, kind, dryRun, ignoreRunning }),
+  scanProjects: () => invoke<ProjectReport[]>("scan_projects"),
+  getConfig: () => invoke<Config>("get_config"),
+  setConfig: (config: Config) => invoke<void>("set_config", { config }),
+  operations: (limit: number) => invoke<OperationRecord[]>("operations", { limit }),
+  commandLog: (limit: number) => invoke<CommandRecord[]>("command_log", { limit }),
+  operationsCsv: (limit: number) => invoke<string>("operations_csv", { limit }),
+};

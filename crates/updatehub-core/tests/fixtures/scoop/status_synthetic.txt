@@ -1,0 +1,7 @@
+Scoop is out of date.
+Name   Installed Version Latest Version Missing Dependencies Info
+----   ----------------- -------------- -------------------- ----
+7zip   23.01             24.05
+git    2.40.0            2.45.1                              Held package
+ripgrep 13.0.0           14.1.0
+broken 1.0.0                                                 Manifest removed

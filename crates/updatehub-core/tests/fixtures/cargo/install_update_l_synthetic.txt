@@ -1,0 +1,6 @@
+    Updating crates.io index
+Package       Installed  Latest   Needs update
+ripgrep       v13.0.0    v14.1.0  Yes
+cargo-update  v14.0.0    v14.0.0  No
+fd-find       v9.0.0     v10.2.0  Yes
+local-tool    v0.1.0     -        No

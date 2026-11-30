@@ -1,0 +1,2 @@
+stable-x86_64-pc-windows-msvc - up to date: 1.100.1 (20ddd0171 2026-11-25)
+rustup - up to date : 1.29.3

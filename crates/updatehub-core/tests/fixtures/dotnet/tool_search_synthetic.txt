@@ -1,0 +1,3 @@
+Package ID      Latest Version      Authors      Downloads      Verified
+----------------------------------------------------------------------------
+dotnet-ef       9.0.1               Microsoft    1000           x
