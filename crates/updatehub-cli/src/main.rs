@@ -17,6 +17,7 @@ USAGE:
   updatehub auto [--dry-run] [--json]                  one scheduler cycle (policies + service window)
   updatehub scan [path...] [--osv] [--no-audit] [--json]   read-only project report (never modifies projects)
   updatehub rollback <operation-id> [--dry-run]            put a package back to the version before that upgrade
+  updatehub unused [--days N] [--json]                     apps not opened for N days (default 365); report only
   updatehub history [--csv] [--limit N]
 
 Upgrades run only on explicit command. Use --dry-run to see the exact commands.";
@@ -182,6 +183,34 @@ fn run() -> Result<()> {
             }
             if matches!(r.status.as_str(), "failed" | "refused") {
                 std::process::exit(1);
+            }
+        }
+        "unused" => {
+            // Read-only: lists apps not opened for a long time. Never uninstalls anything.
+            let days = args
+                .iter()
+                .position(|a| a == "--days")
+                .and_then(|i| args.get(i + 1))
+                .and_then(|n| n.parse().ok())
+                .unwrap_or(engine.config().unused.threshold_days);
+            let rep = engine.unused_apps(days);
+            if json {
+                println!("{}", serde_json::to_string_pretty(&rep)?);
+            } else {
+                println!("Not opened for {} days or more: {} app(s)  (recent: {}, kept: {})", rep.threshold_days, rep.unused.len(), rep.recent, rep.kept);
+                for a in &rep.unused {
+                    println!("  {:<44} last used {}  ({} days{}){}", a.name, a.last_used.as_deref().unwrap_or("?"), a.days_unused.unwrap_or(0), if a.run_count > 0 { format!(", {} launches", a.run_count) } else { String::new() }, a.size_mb.map(|s| format!(", {s} MB")).unwrap_or_default());
+                    println!("      remove with: {}", a.uninstall_hint);
+                }
+                println!("\nTerminal / developer tools (launch tracking cannot see their use): {} app(s)", rep.cli_like.len());
+                for a in rep.cli_like.iter().take(40) {
+                    println!("  {:<44}{}", a.name, a.size_mb.map(|s| format!("  {s} MB")).unwrap_or_default());
+                }
+                println!("\nNo launch evidence found (lower confidence): {} app(s)", rep.no_data.len());
+                for a in rep.no_data.iter().take(40) {
+                    println!("  {:<44}{}", a.name, a.size_mb.map(|s| format!("  {s} MB")).unwrap_or_default());
+                }
+                println!("\n{}", rep.note);
             }
         }
         "history" => {

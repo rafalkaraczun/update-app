@@ -66,10 +66,15 @@ export interface EcoReport { kind: string; manifest: string; deps_total: number;
 export interface ProjectReport { path: string; ecosystems: EcoReport[] }
 export interface Audit { native: boolean; osv: boolean }
 
+export interface UnusedApp { key: string; name: string; version: string; publisher: string; last_used: string | null; days_unused: number | null; run_count: number; size_mb: number | null; install_date: string | null; uninstall_hint: string }
+export interface UnusedReport { threshold_days: number; unused: UnusedApp[]; no_data: UnusedApp[]; cli_like: UnusedApp[]; recent: number; kept: number; note: string }
+export interface UnusedCfg { threshold_days: number; keep: string[] }
+
 export interface AppUpdateInfo { current: string; version: string; notes: string | null }
 export interface SelfUpdate { enabled: boolean; endpoint: string }
 
 export interface Config {
+  unused: UnusedCfg;
   updater: SelfUpdate;
   projects: string[];
   audit: Audit;
@@ -112,6 +117,7 @@ export const api = {
   upgrade: (items: Outdated[], kind: "selected" | "safe", dryRun: boolean, ignoreRunning = false) =>
     invoke<OpResult[]>("upgrade", { items, kind, dryRun, ignoreRunning }),
   scanProjects: () => invoke<ProjectReport[]>("scan_projects"),
+  unusedApps: (days: number) => invoke<UnusedReport>("unused_apps", { days }),
   rollbackableOps: (limit: number) => invoke<number[]>("rollbackable_ops", { limit }),
   rollback: (opId: number, dryRun: boolean) => invoke<OpResult>("rollback", { opId, dryRun }),
   checkAppUpdate: () => invoke<AppUpdateInfo | null>("check_app_update"),

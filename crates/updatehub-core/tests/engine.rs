@@ -25,7 +25,7 @@ fn npm_pkg(change: ChangeKind) -> Outdated {
 #[test]
 fn missing_tools_are_greyed_out_not_errors() {
     let mut mock = MockRunner::new();
-    for p in ["winget", "brew", "npm", "pipx", "uv", "choco", "scoop", "powershell.exe", "mas", "rustup", "cargo", "conda", "mamba", "dotnet", "gem"] {
+    for p in ["winget", "brew", "npm", "pipx", "uv", "choco", "scoop", "powershell.exe", "mas", "rustup", "cargo", "conda", "mamba", "dotnet", "gem", "pnpm", "composer"] {
         mock = mock.without(p);
     }
     let (e, _, _) = engine(mock, Config::default());

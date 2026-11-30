@@ -135,7 +135,7 @@ fn unsafe_powershell_module_names_are_never_rolled_back() {
 #[test]
 fn rollback_capability_matches_what_adapters_declare() {
     let by_id = |id: &str| adapters::all().into_iter().find(|a| a.id() == id).unwrap();
-    for ok in ["npm", "pipx", "uv-tool", "cargo", "gem", "choco", "psgallery"] {
+    for ok in ["npm", "pnpm", "pipx", "uv-tool", "cargo", "gem", "composer", "choco", "psgallery"] {
         let a = by_id(ok);
         assert!(a.rollback_commands("x", "1.0").is_some(), "{ok} should support rollback");
         assert_eq!(a.rollback_support(), "reinstall-version", "{ok}");

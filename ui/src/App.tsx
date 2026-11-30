@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  api, AppUpdateInfo, AdapterReport, CommandRecord, Config, ProjectReport, Mode, OperationRecord, OpResult, Outdated, OutdatedRow, Rule,
+  api, UnusedReport, UnusedApp, AppUpdateInfo, AdapterReport, CommandRecord, Config, ProjectReport, Mode, OperationRecord, OpResult, Outdated, OutdatedRow, Rule,
 } from "./api";
 import { listen } from "@tauri-apps/api/event";
 import { open as pickFolder } from "@tauri-apps/plugin-dialog";
 import { Lang, tr } from "./i18n";
 
-type Tab = "updates" | "history" | "logs" | "projects" | "settings";
+type Tab = "updates" | "history" | "logs" | "projects" | "unused" | "settings";
 type SortCol = "name" | "adapter" | "current" | "available" | "change" | "mode";
 const MODES: Mode[] = ["notify", "auto", "ignore", "pin"];
 const MAJORISH = (r: Outdated) => r.change === "major" || r.change === "unknown";
@@ -46,6 +46,9 @@ export default function App() {
   const [cmds, setCmds] = useState<CommandRecord[]>([]);
   const [projReports, setProjReports] = useState<ProjectReport[] | null>(null);
   const [scanning, setScanning] = useState(false);
+  const [unusedRep, setUnusedRep] = useState<UnusedReport | null>(null);
+  const [unusedBusy, setUnusedBusy] = useState(false);
+  const [copied, setCopied] = useState<string | null>(null);
   const [rbIds, setRbIds] = useState<Set<number>>(new Set());
   const [rb, setRb] = useState<{ id: number; preview: OpResult } | null>(null);
   const [appUpd, setAppUpd] = useState<AppUpdateInfo | null>(null);
@@ -197,6 +200,22 @@ export default function App() {
     } catch (e) { setError(String(e)); } finally { setBusy(false); }
   };
 
+  const findUnused = async (days?: number) => {
+    setUnusedBusy(true);
+    setError(null);
+    try { setUnusedRep(await api.unusedApps(days ?? config?.unused.threshold_days ?? 365)); } catch (e) { setError(String(e)); } finally { setUnusedBusy(false); }
+  };
+
+  const keepApp = (a: UnusedApp) => {
+    if (!config) return;
+    saveConfig({ ...config, unused: { ...config.unused, keep: [...config.unused.keep, a.key] } });
+    setUnusedRep((r) => r && { ...r, unused: r.unused.filter((x) => x.key !== a.key), no_data: r.no_data.filter((x) => x.key !== a.key), cli_like: r.cli_like.filter((x) => x.key !== a.key), kept: r.kept + 1 });
+  };
+
+  const copyHint = async (a: UnusedApp) => {
+    try { await navigator.clipboard.writeText(a.uninstall_hint); setCopied(a.key); setTimeout(() => setCopied(null), 1500); } catch { /* clipboard unavailable */ }
+  };
+
   const setSchedule = (patch: Partial<Config["schedule"]>) => {
     if (config) saveConfig({ ...config, schedule: { ...config.schedule, ...patch } });
   };
@@ -229,8 +248,8 @@ export default function App() {
       <header>
         <h1>UpdateHub</h1>
         <nav>
-          {(["updates", "history", "logs", "projects", "settings"] as Tab[]).map((x) => (
-            <button key={x} className={tab === x ? "tab active" : "tab"} onClick={() => setTab(x)}>{t[x]}</button>
+          {(["updates", "history", "logs", "projects", "unused", "settings"] as Tab[]).map((x) => (
+            <button key={x} className={tab === x ? "tab active" : "tab"} onClick={() => setTab(x)}>{x === "unused" ? t.unusedTab : t[x]}</button>
           ))}
         </nav>
         <div className="spacer" />
@@ -426,6 +445,44 @@ export default function App() {
               ))}
             </div>
           ))}
+        </main>
+      )}
+
+      {tab === "unused" && config && (
+        <main>
+          <p className="muted">{t.uIntro}</p>
+          <section className="toolbar">
+            <label className="chk">{t.uDays}: <input type="number" min={30} max={3650} value={config.unused.threshold_days}
+              onChange={(e) => saveConfig({ ...config, unused: { ...config.unused, threshold_days: Math.max(30, Math.min(3650, Number(e.target.value) || 365)) } })} /></label>
+            <button className="primary" disabled={unusedBusy} onClick={() => findUnused()}>{unusedBusy ? t.uScanning : t.uScan}</button>
+          </section>
+          {unusedRep && (
+            <>
+              <p className="muted small">{unusedRep.recent} {t.uRecent} · {unusedRep.kept} {t.uKept} · {t.uSummary}: {Math.round(unusedRep.unused.reduce((n, a) => n + (a.size_mb ?? 0), 0))} MB</p>
+              {([["unused", t.uUnused, ""], ["no_data", t.uNoData, t.uNoDataHint], ["cli_like", t.uCli, t.uCliHint]] as const).map(([k, title, hint]) => {
+                const list = unusedRep[k];
+                return (
+                  <div key={k} className="card proj">
+                    <div className="card-title">{title} ({list.length})</div>
+                    {hint && <div className="muted small">{hint}</div>}
+                    {list.length === 0 ? <div className="muted small">{t.uEmpty}</div> : (
+                      <table className="mini"><tbody>
+                        {list.map((a) => (
+                          <tr key={a.key}>
+                            <td>{a.name}<div className="muted small">{a.publisher}{a.version ? ` · ${a.version}` : ""}</div></td>
+                            <td className="small">{a.last_used ? `${t.uLast}: ${a.last_used} (${a.days_unused} ${t.uAgo})` : "—"}{a.run_count > 0 ? ` · ×${a.run_count}` : ""}</td>
+                            <td className="small">{a.size_mb ? `${a.size_mb} MB` : ""}</td>
+                            <td><button onClick={() => keepApp(a)}>{t.uKeep}</button> <button onClick={() => copyHint(a)} title={a.uninstall_hint}>{copied === a.key ? t.uCopied : t.uCopy}</button></td>
+                          </tr>
+                        ))}
+                      </tbody></table>
+                    )}
+                  </div>
+                );
+              })}
+              <p className="muted small">{unusedRep.note}</p>
+            </>
+          )}
         </main>
       )}
 

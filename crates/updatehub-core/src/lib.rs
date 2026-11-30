@@ -12,4 +12,5 @@ pub mod versioning;
 pub mod running;
 pub mod scheduler;
 pub mod sysstate;
+pub mod usage;
 pub mod tableparse;

@@ -1,4 +1,4 @@
-# UpdateHub (Stage 5 of 5)
+# UpdateHub
 
 Detects installed apps and dev packages, checks whether they are up to date, and
 updates them according to your policies. Windows + macOS, built with Tauri 2
@@ -6,9 +6,9 @@ updates them according to your policies. Windows + macOS, built with Tauri 2
 
 ## Status
 
-Stage 5 of 5. Implemented: **per-operation rollback, installers, release workflow, optional self-update**, **project scanner + vulnerability audit (read-only)**, core, adapters **winget, Chocolatey, Scoop, PowerShell Gallery
-modules, Homebrew, Mac App Store (mas), npm (global), pipx, uv tool, rustup, cargo install,
-conda/mamba (base), .NET tools, Ruby gems**, update table, manual update with dry-run preview, audit log (SQLite),
+All five planned stages are implemented. Implemented: **unused-apps report, per-operation rollback, installers, release workflow, optional self-update**, **project scanner + vulnerability audit (read-only)**, core, adapters **winget, Chocolatey, Scoop, PowerShell Gallery
+modules, Homebrew, Mac App Store (mas), npm and pnpm (global), pipx, uv tool, rustup, cargo install,
+conda/mamba (base), .NET tools, Ruby gems, Composer (global)**, update table, manual update with dry-run preview, audit log (SQLite),
 CSV/JSON export, PL/EN UI, light/dark theme, CLI, **scheduler (interval + at start),
 service window, battery / metered-connection gates, tray / menu-bar icon with update
 counter, native notifications, autostart, running-app detection**.
@@ -51,6 +51,23 @@ Running applications are skipped (never closed or killed); a manual "run anyway"
 exists in the confirm dialog, the scheduler never uses it. Closing the window keeps the app
 in the tray; "Quit" is in the tray menu. Autostart uses the OS login mechanism (registry Run
 key on Windows, LaunchAgent on macOS) and starts minimised.
+
+## Unused applications
+
+Tab "Unused" / `updatehub unused [--days N]`: apps that have not been opened for a year (adjustable).
+**UpdateHub only reports.** It never uninstalls anything: for each app it shows the command you can
+copy (`winget uninstall --id …`, `brew uninstall --cask …`, or the registry uninstall string) and a
+"Keep" button that hides the app from future reports.
+
+- Windows evidence: the per-user *UserAssist* registry data (launches from Explorer, Start, shortcuts),
+  matched to installed programs by install folder, icon path or name. macOS: Spotlight's last-used date.
+- Three groups, by confidence: **not opened for a long time** (there is a last-launch date),
+  **no launch evidence** (lower confidence: may run in the background or be started in other ways),
+  and **terminal / developer tools** (Python, Node, Git, ...: launches from a terminal leave no trace,
+  so they can't be judged). Components (redistributables, runtimes, SDKs, updates, drivers) are skipped,
+  and recently installed apps are not flagged.
+- Windows only records launches since the profile was created and cleaners can wipe it, so "no evidence"
+  is not "unused". macOS needs Spotlight indexing on. The macOS path is fixture-tested only.
 
 ## Rollback
 
@@ -95,7 +112,8 @@ Add project folders in the Projects tab (or `updatehub scan <path>`). UpdateHub 
 | PowerShell modules | Win | PowerShellGet via Windows PowerShell 5.1; greyed out if PowerShellGet does not load |
 | Homebrew | macOS | formulae + casks, pinned skipped |
 | Mac App Store | macOS | `mas outdated` |
-| npm global, pipx, uv tool | both | pip only inside tool venvs |
+| npm global, pnpm global, pipx, uv tool | both | pip only inside tool venvs |
+| Composer (global) | both | `composer global outdated --direct` |
 | rustup | both | toolchains + rustup itself, **manual only, never auto** |
 | cargo install | both | needs the `cargo-update` subcommand, otherwise greyed out |
 | conda / mamba | both | **base environment only**; python in base is never auto |

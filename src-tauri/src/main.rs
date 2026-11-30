@@ -15,6 +15,7 @@ use updatehub_core::engine::{AdapterReport, Engine, OpResult, UpgradeKind, Upgra
 use updatehub_core::history::{CommandRecord, OperationRecord};
 use updatehub_core::model::Outdated;
 use updatehub_core::projects::ProjectReport;
+use updatehub_core::usage::UnusedReport;
 use updatehub_core::scheduler::CycleOutcome;
 
 struct AppState(Arc<Engine>);
@@ -206,6 +207,13 @@ async fn install_app_update(app: AppHandle, state: State<'_, AppState>) -> Resul
     app.restart()
 }
 
+/// Read-only report of apps not opened for `days`. UpdateHub never uninstalls anything.
+#[tauri::command]
+async fn unused_apps(state: State<'_, AppState>, days: u32) -> Result<UnusedReport, String> {
+    let e = state.0.clone();
+    spawn_blocking(move || e.unused_apps(days)).await.map_err(err)
+}
+
 #[tauri::command]
 fn get_config(state: State<'_, AppState>) -> Config {
     state.0.config()
@@ -249,7 +257,7 @@ fn main() {
         .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, Some(vec!["--minimized"])))
         .manage(AppState(engine.clone()))
         .invoke_handler(tauri::generate_handler![
-            check_all, upgrade, scan_projects, rollbackable_ops, rollback, check_app_update, install_app_update, get_config, set_config, operations, command_log, operations_csv
+            check_all, upgrade, scan_projects, unused_apps, rollbackable_ops, rollback, check_app_update, install_app_update, get_config, set_config, operations, command_log, operations_csv
         ])
         .on_window_event(|window, event| {
             // Closing the window keeps UpdateHub alive in the tray (Quit is in the tray menu).

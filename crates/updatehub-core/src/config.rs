@@ -65,6 +65,22 @@ impl Default for Schedule {
     }
 }
 
+/// "Unused applications" report. Read-only: nothing is ever uninstalled by UpdateHub.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Unused {
+    /// Apps not opened for at least this many days are listed.
+    pub threshold_days: u32,
+    /// Normalised names the user chose to always keep (hidden from the report).
+    pub keep: Vec<String>,
+}
+
+impl Default for Unused {
+    fn default() -> Self {
+        Self { threshold_days: 365, keep: Vec::new() }
+    }
+}
+
 /// Self-update of UpdateHub. Off until an endpoint is configured; installs only on a click,
 /// and only packages signed with the key embedded in the app.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -103,6 +119,7 @@ pub struct Config {
     pub projects: Vec<String>,
     pub audit: Audit,
     pub updater: SelfUpdate,
+    pub unused: Unused,
     pub default_rule: Rule,
     /// Per adapter id, e.g. `[adapters.npm]`.
     pub adapters: BTreeMap<String, Rule>,
@@ -120,6 +137,7 @@ impl Default for Config {
             projects: Vec::new(),
             audit: Audit::default(),
             updater: SelfUpdate::default(),
+            unused: Unused::default(),
             default_rule: Rule::default(),
             adapters: BTreeMap::new(),
             packages: BTreeMap::new(),
