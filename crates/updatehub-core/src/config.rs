@@ -65,6 +65,16 @@ impl Default for Schedule {
     }
 }
 
+/// Self-update of UpdateHub. Off until an endpoint is configured; installs only on a click,
+/// and only packages signed with the key embedded in the app.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct SelfUpdate {
+    pub enabled: bool,
+    /// HTTPS URL of the update manifest (`latest.json`).
+    pub endpoint: String,
+}
+
 /// Vulnerability audit of project dependencies. Outdated detection is always on;
 /// auditing talks to external services, so each source is a separate switch.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -92,6 +102,7 @@ pub struct Config {
     /// Project folders to scan (read-only report).
     pub projects: Vec<String>,
     pub audit: Audit,
+    pub updater: SelfUpdate,
     pub default_rule: Rule,
     /// Per adapter id, e.g. `[adapters.npm]`.
     pub adapters: BTreeMap<String, Rule>,
@@ -108,6 +119,7 @@ impl Default for Config {
             schedule: Schedule::default(),
             projects: Vec::new(),
             audit: Audit::default(),
+            updater: SelfUpdate::default(),
             default_rule: Rule::default(),
             adapters: BTreeMap::new(),
             packages: BTreeMap::new(),
@@ -143,5 +155,10 @@ impl Config {
 
 /// %APPDATA%\UpdateHub on Windows, ~/Library/Application Support/UpdateHub on macOS.
 pub fn data_dir() -> PathBuf {
+    // Explicit override (testing / portable use). Note that setting APPDATA alone does not work
+    // on Windows, because the OS folder API ignores that variable.
+    if let Some(d) = std::env::var_os("UPDATEHUB_DATA_DIR").filter(|d| !d.is_empty()) {
+        return PathBuf::from(d);
+    }
     dirs::config_dir().unwrap_or_else(|| PathBuf::from(".")).join("UpdateHub")
 }

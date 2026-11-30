@@ -7,6 +7,7 @@ pub mod history;
 pub mod model;
 pub mod policy;
 pub mod projects;
+pub mod rollback;
 pub mod versioning;
 pub mod running;
 pub mod scheduler;

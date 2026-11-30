@@ -137,7 +137,7 @@ impl Engine {
         &self.dir
     }
 
-    fn adapter(&self, id: &str) -> Option<&dyn PackageAdapter> {
+    pub(crate) fn adapter(&self, id: &str) -> Option<&dyn PackageAdapter> {
         self.adapters.iter().find(|a| a.id() == id).map(|b| b.as_ref())
     }
 
@@ -193,7 +193,7 @@ impl Engine {
         })
     }
 
-    fn write_snapshot(&self, a: &dyn PackageAdapter) -> Result<PathBuf> {
+    pub(crate) fn write_snapshot(&self, a: &dyn PackageAdapter) -> Result<PathBuf> {
         let content = a.snapshot(self.runner.as_ref())?;
         let dir = self.dir.join("snapshots");
         std::fs::create_dir_all(&dir)?;
@@ -203,7 +203,7 @@ impl Engine {
         Ok(path)
     }
 
-    fn result(p: &Outdated, status: &str, commands: Vec<String>, msg: &str) -> OpResult {
+    pub(crate) fn result(p: &Outdated, status: &str, commands: Vec<String>, msg: &str) -> OpResult {
         OpResult {
             key: p.key(), adapter: p.adapter.clone(), package: p.id.clone(),
             from: p.current.clone(), to: p.available.clone(), status: status.into(),

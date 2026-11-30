@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  api, AdapterReport, CommandRecord, Config, ProjectReport, Mode, OperationRecord, OpResult, Outdated, OutdatedRow, Rule,
+  api, AppUpdateInfo, AdapterReport, CommandRecord, Config, ProjectReport, Mode, OperationRecord, OpResult, Outdated, OutdatedRow, Rule,
 } from "./api";
 import { listen } from "@tauri-apps/api/event";
 import { open as pickFolder } from "@tauri-apps/plugin-dialog";
@@ -46,6 +46,9 @@ export default function App() {
   const [cmds, setCmds] = useState<CommandRecord[]>([]);
   const [projReports, setProjReports] = useState<ProjectReport[] | null>(null);
   const [scanning, setScanning] = useState(false);
+  const [rbIds, setRbIds] = useState<Set<number>>(new Set());
+  const [rb, setRb] = useState<{ id: number; preview: OpResult } | null>(null);
+  const [appUpd, setAppUpd] = useState<AppUpdateInfo | null>(null);
 
   const lang: Lang = config?.language === "en" ? "en" : "pl";
   const t = tr(lang);
@@ -84,7 +87,10 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (tab === "history") api.operations(500).then(setOps).catch((e) => setError(String(e)));
+    if (tab === "history") {
+      api.operations(500).then(setOps).catch((e) => setError(String(e)));
+      api.rollbackableOps(500).then((l) => setRbIds(new Set(l))).catch(() => {});
+    }
     if (tab === "logs") api.commandLog(300).then(setCmds).catch((e) => setError(String(e)));
   }, [tab, result]);
 
@@ -168,6 +174,29 @@ export default function App() {
     try { setProjReports(await api.scanProjects()); } catch (e) { setError(String(e)); } finally { setScanning(false); }
   };
 
+  // Self-update: only checks; installation happens on a click.
+  useEffect(() => {
+    if (config?.updater.enabled && config.updater.endpoint) api.checkAppUpdate().then(setAppUpd).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [config?.updater.enabled, config?.updater.endpoint]);
+
+  const requestRollback = async (id: number) => {
+    setBusy(true);
+    try { setRb({ id, preview: await api.rollback(id, true) }); } catch (e) { setError(String(e)); } finally { setBusy(false); }
+  };
+
+  const confirmRollback = async () => {
+    if (!rb) return;
+    const id = rb.id;
+    setRb(null);
+    setBusy(true);
+    try {
+      setResult([await api.rollback(id, false)]);
+      api.operations(500).then(setOps);
+      api.rollbackableOps(500).then((l) => setRbIds(new Set(l)));
+    } catch (e) { setError(String(e)); } finally { setBusy(false); }
+  };
+
   const setSchedule = (patch: Partial<Config["schedule"]>) => {
     if (config) saveConfig({ ...config, schedule: { ...config.schedule, ...patch } });
   };
@@ -214,6 +243,12 @@ export default function App() {
       </header>
 
       {error && <div className="error" onClick={() => setError(null)}>{error}</div>}
+      {appUpd && (
+        <div className="banner">
+          {t.updAvail}: <b>{appUpd.version}</b> ({appUpd.current})
+          <button className="primary" disabled={busy} onClick={() => { setBusy(true); api.installAppUpdate().catch((e) => { setError(String(e)); setBusy(false); }); }}>{t.updInstall}</button>
+        </div>
+      )}
 
       {tab === "updates" && (
         <main>
@@ -300,12 +335,13 @@ export default function App() {
 
       {tab === "history" && (
         <main>
+          <p className="muted small">{t.rbNote}</p>
           <section className="toolbar">
             <button onClick={async () => download("updatehub-history.csv", await api.operationsCsv(10000), "text/csv")}>{t.exportCsv}</button>
             <button onClick={() => download("updatehub-history.json", JSON.stringify(ops, null, 2), "application/json")}>{t.exportJson}</button>
           </section>
           <table>
-            <thead><tr><th>{t.time}</th><th>{t.source}</th><th>{t.name}</th><th>{t.current}</th><th>{t.available}</th><th>{t.status}</th><th>{t.message}</th></tr></thead>
+            <thead><tr><th>{t.time}</th><th>{t.source}</th><th>{t.name}</th><th>{t.current}</th><th>{t.available}</th><th>{t.status}</th><th>{t.message}</th><th /></tr></thead>
             <tbody>
               {ops.map((o) => (
                 <tr key={o.id}>
@@ -313,6 +349,7 @@ export default function App() {
                   <td className="mono">{o.from_version}</td><td className="mono">{o.to_version}</td>
                   <td><span className={`badge st-${o.status}`}>{o.status}</span></td>
                   <td className="small">{o.message}</td>
+                  <td>{rbIds.has(o.id) && <button disabled={busy} onClick={() => requestRollback(o.id)}>{t.rbButton}</button>}</td>
                 </tr>
               ))}
             </tbody>
@@ -414,11 +451,32 @@ export default function App() {
             <p className="muted small">{t.sRunning}</p>
           </fieldset>
           <fieldset>
+            <legend>UpdateHub</legend>
+            <label><input type="checkbox" checked={config.updater.enabled} onChange={(e) => saveConfig({ ...config, updater: { ...config.updater, enabled: e.target.checked } })} /> {t.sSelfUpd}</label>
+            <label className="indent">{t.sSelfUpdUrl}: <input type="url" style={{ width: 340 }} placeholder="https://…/latest.json" value={config.updater.endpoint}
+              onChange={(e) => saveConfig({ ...config, updater: { ...config.updater, endpoint: e.target.value } })} /></label>
+            <p className="muted small">{t.sSelfUpdHint}</p>
+          </fieldset>
+          <fieldset>
             <legend>{t.sApp}</legend>
             <label><input type="checkbox" checked={config.schedule.notifications} onChange={(e) => setSchedule({ notifications: e.target.checked })} /> {t.sNotif}</label>
             <label><input type="checkbox" checked={config.schedule.autostart} onChange={(e) => setSchedule({ autostart: e.target.checked })} /> {t.sAutostart}</label>
           </fieldset>
         </main>
+      )}
+
+      {rb && (
+        <div className="modal-bg">
+          <div className="modal">
+            <h2>{t.rbTitle}</h2>
+            <p>{t.rbText}</p>
+            <ResultList items={[rb.preview]} />
+            <div className="modal-actions">
+              <button onClick={() => setRb(null)}>{t.cancel}</button>
+              <button className="primary" onClick={confirmRollback} disabled={rb.preview.status !== "dry-run"}>{t.confirm}</button>
+            </div>
+          </div>
+        </div>
       )}
 
       {pending && (

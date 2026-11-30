@@ -88,5 +88,8 @@ impl PackageAdapter for CargoInstalled {
     fn snapshot(&self, r: &dyn CommandRunner) -> Result<String> {
         run_ok(r, list_cmd())
     }
+    fn rollback_commands(&self, id: &str, version: &str) -> Option<Vec<CommandSpec>> {
+        Some(vec![CommandSpec::new(ID, "cargo", &["install", id, "--version", version, "--force"]).with_timeout(UPGRADE_TIMEOUT)])
+    }
     fn rollback_support(&self) -> &'static str { "reinstall-version" }
 }

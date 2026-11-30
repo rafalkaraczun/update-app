@@ -86,6 +86,15 @@ impl PackageAdapter for Chocolatey {
     /// Chocolatey packages install machine-wide; this needs an elevated process.
     fn requires_elevation(&self, _p: &Outdated) -> bool { true }
 
+    fn rollback_commands(&self, id: &str, version: &str) -> Option<Vec<CommandSpec>> {
+        Some(vec![CommandSpec::new(ID, "choco", &["install", id, "--version", version, "--allow-downgrade", "-y", "--no-progress"])
+            .with_timeout(UPGRADE_TIMEOUT)])
+    }
+
+    fn rollback_support(&self) -> &'static str {
+        "reinstall-version"
+    }
+
     fn snapshot(&self, r: &dyn CommandRunner) -> Result<String> {
         run_ok(r, CommandSpec::new(ID, "choco", &["list", "-r"]))
     }

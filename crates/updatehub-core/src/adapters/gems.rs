@@ -80,5 +80,8 @@ impl PackageAdapter for Gems {
     fn snapshot(&self, r: &dyn CommandRunner) -> Result<String> {
         run_ok(r, CommandSpec::new(ID, "gem", &["list", "--local"]))
     }
+    fn rollback_commands(&self, id: &str, version: &str) -> Option<Vec<CommandSpec>> {
+        Some(vec![CommandSpec::new(ID, "gem", &["install", id, "-v", version]).with_timeout(UPGRADE_TIMEOUT)])
+    }
     fn rollback_support(&self) -> &'static str { "reinstall-version" }
 }

@@ -15,6 +15,12 @@
     ],
     "security": { "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:" }
   },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEE4NUYxNDUzMDdDQzVBMEUKUldRT1dzd0hVeFJmcU0yVk1oWk45QlRqRGhFWjZwYUk2VGc3ZGlPR20rNE5PZGNzRDRPSVE0cWQK",
+      "endpoints": []
+    }
+  },
   "bundle": {
     "active": true,
     "targets": "all",

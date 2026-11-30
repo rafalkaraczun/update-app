@@ -85,5 +85,4 @@ impl PackageAdapter for DotnetTools {
     fn snapshot(&self, r: &dyn CommandRunner) -> Result<String> {
         run_ok(r, CommandSpec::new(ID, "dotnet", &["tool", "list", "-g"]))
     }
-    fn rollback_support(&self) -> &'static str { "reinstall-version" }
 }

@@ -79,6 +79,15 @@ impl PackageAdapter for UvTool {
         vec![CommandSpec::new(ID, "uv", &["tool", "upgrade", &p.id]).with_timeout(UPGRADE_TIMEOUT)]
     }
 
+    fn rollback_commands(&self, id: &str, version: &str) -> Option<Vec<CommandSpec>> {
+        Some(vec![CommandSpec::args_owned(ID, "uv", vec!["tool".into(), "install".into(), "--force".into(), format!("{id}=={version}")])
+            .with_timeout(UPGRADE_TIMEOUT)])
+    }
+
+    fn rollback_support(&self) -> &'static str {
+        "reinstall-version"
+    }
+
     fn snapshot(&self, r: &dyn CommandRunner) -> Result<String> {
         run_ok(r, CommandSpec::new(ID, "uv", &["tool", "list"]))
     }

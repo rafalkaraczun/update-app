@@ -79,3 +79,5 @@ button.link { border: none; background: transparent; color: var(--muted); paddin
 .badge.sev-critical, .badge.sev-high { color: var(--bad); font-weight: 700; }
 .badge.sev-moderate, .badge.sev-medium { color: var(--warn); }
 p.empty { color: var(--muted); }
+
+.banner { display: flex; gap: 12px; align-items: center; padding: 8px 18px; background: color-mix(in srgb, var(--accent) 14%, var(--panel)); }

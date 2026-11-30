@@ -15,6 +15,8 @@ USAGE:
   updatehub upgrade --safe [--dry-run] [--json]        patch/minor only, never major
   updatehub upgrade <adapter:id>... [--dry-run] [--json]
   updatehub auto [--dry-run] [--json]                  one scheduler cycle (policies + service window)
+  updatehub scan [path...] [--osv] [--no-audit] [--json]   read-only project report (never modifies projects)
+  updatehub rollback <operation-id> [--dry-run]            put a package back to the version before that upgrade
   updatehub history [--csv] [--limit N]
 
 Upgrades run only on explicit command. Use --dry-run to see the exact commands.";
@@ -165,6 +167,21 @@ fn run() -> Result<()> {
                         }
                     }
                 }
+            }
+        }
+        "rollback" => {
+            let id: i64 = args.get(1).and_then(|s| s.parse().ok()).ok_or_else(|| anyhow::anyhow!("usage: updatehub rollback <operation-id> [--dry-run]"))?;
+            let r = engine.rollback(id, flag("--dry-run"));
+            if json {
+                println!("{}", serde_json::to_string_pretty(&r)?);
+            } else {
+                println!("[{}] {} {} -> {} {}", r.status, r.key, r.from, r.to, r.message);
+                for c in &r.commands {
+                    println!("    $ {c}");
+                }
+            }
+            if matches!(r.status.as_str(), "failed" | "refused") {
+                std::process::exit(1);
             }
         }
         "history" => {

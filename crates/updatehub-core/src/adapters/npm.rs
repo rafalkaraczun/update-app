@@ -93,6 +93,10 @@ impl PackageAdapter for NpmGlobal {
     fn snapshot(&self, r: &dyn CommandRunner) -> Result<String> {
         run_ok(r, CommandSpec::new(ID, "npm", &["ls", "-g", "--depth=0", "--json"]))
     }
+    fn rollback_commands(&self, id: &str, version: &str) -> Option<Vec<CommandSpec>> {
+        Some(vec![CommandSpec::args_owned(ID, "npm", vec!["install".into(), "-g".into(), format!("{id}@{version}")])
+            .with_timeout(UPGRADE_TIMEOUT)])
+    }
     fn rollback_support(&self) -> &'static str {
         "reinstall-version"
     }

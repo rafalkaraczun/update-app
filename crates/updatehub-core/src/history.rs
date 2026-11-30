@@ -111,6 +111,10 @@ impl History {
         Ok(rows.collect::<std::result::Result<_, _>>()?)
     }
 
+    pub fn get_operation(&self, id: i64) -> Result<Option<OperationRecord>> {
+        Ok(self.recent_operations(100_000)?.into_iter().find(|o| o.id == id))
+    }
+
     pub fn recent_commands(&self, limit: usize) -> Result<Vec<CommandRecord>> {
         let c = self.conn.lock().unwrap();
         let mut st = c.prepare(

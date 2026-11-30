@@ -107,6 +107,10 @@ impl PackageAdapter for Pipx {
     fn snapshot(&self, r: &dyn CommandRunner) -> Result<String> {
         run_ok(r, CommandSpec::new(ID, "pipx", &["list", "--json"]))
     }
+    fn rollback_commands(&self, id: &str, version: &str) -> Option<Vec<CommandSpec>> {
+        Some(vec![CommandSpec::args_owned(ID, "pipx", vec!["install".into(), "--force".into(), format!("{id}=={version}")])
+            .with_timeout(UPGRADE_TIMEOUT)])
+    }
     fn rollback_support(&self) -> &'static str {
         "reinstall-version"
     }

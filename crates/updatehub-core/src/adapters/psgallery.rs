@@ -123,5 +123,12 @@ impl PackageAdapter for PsGallery {
     fn snapshot(&self, r: &dyn CommandRunner) -> Result<String> {
         run_ok(r, ps(LIST_SCRIPT))
     }
+    fn rollback_commands(&self, id: &str, version: &str) -> Option<Vec<CommandSpec>> {
+        if !safe(id) || !safe(version) {
+            return None;
+        }
+        Some(vec![ps(&format!("Install-Module -Name '{id}' -RequiredVersion '{version}' -Force -AllowClobber -ErrorAction Stop"))
+            .with_timeout(UPGRADE_TIMEOUT)])
+    }
     fn rollback_support(&self) -> &'static str { "reinstall-version" }
 }

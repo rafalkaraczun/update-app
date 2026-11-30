@@ -66,7 +66,11 @@ export interface EcoReport { kind: string; manifest: string; deps_total: number;
 export interface ProjectReport { path: string; ecosystems: EcoReport[] }
 export interface Audit { native: boolean; osv: boolean }
 
+export interface AppUpdateInfo { current: string; version: string; notes: string | null }
+export interface SelfUpdate { enabled: boolean; endpoint: string }
+
 export interface Config {
+  updater: SelfUpdate;
   projects: string[];
   audit: Audit;
   language: string;
@@ -108,6 +112,10 @@ export const api = {
   upgrade: (items: Outdated[], kind: "selected" | "safe", dryRun: boolean, ignoreRunning = false) =>
     invoke<OpResult[]>("upgrade", { items, kind, dryRun, ignoreRunning }),
   scanProjects: () => invoke<ProjectReport[]>("scan_projects"),
+  rollbackableOps: (limit: number) => invoke<number[]>("rollbackable_ops", { limit }),
+  rollback: (opId: number, dryRun: boolean) => invoke<OpResult>("rollback", { opId, dryRun }),
+  checkAppUpdate: () => invoke<AppUpdateInfo | null>("check_app_update"),
+  installAppUpdate: () => invoke<void>("install_app_update"),
   getConfig: () => invoke<Config>("get_config"),
   setConfig: (config: Config) => invoke<void>("set_config", { config }),
   operations: (limit: number) => invoke<OperationRecord[]>("operations", { limit }),

@@ -32,6 +32,11 @@ pub trait PackageAdapter: Send + Sync {
     }
     /// Export of the current state (taken before any upgrade series).
     fn snapshot(&self, r: &dyn CommandRunner) -> Result<String>;
+    /// Commands that put `id` back to `version`, if this manager can do that reliably.
+    /// `None` means the snapshot is a record only (no automatic rollback).
+    fn rollback_commands(&self, _id: &str, _version: &str) -> Option<Vec<CommandSpec>> {
+        None
+    }
     /// Whether the snapshot allows a real rollback, or is a record only.
     fn rollback_support(&self) -> &'static str {
         "record-only"

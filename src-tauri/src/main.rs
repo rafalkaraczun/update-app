@@ -9,6 +9,7 @@ use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent}
 use tauri::{async_runtime::spawn_blocking, AppHandle, Emitter, Manager, State, WindowEvent};
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt as AutostartExt};
 use tauri_plugin_notification::NotificationExt;
+use tauri_plugin_updater::UpdaterExt;
 use updatehub_core::config::Config;
 use updatehub_core::engine::{AdapterReport, Engine, OpResult, UpgradeKind, UpgradeOpts};
 use updatehub_core::history::{CommandRecord, OperationRecord};
@@ -152,6 +153,60 @@ async fn scan_projects(state: State<'_, AppState>) -> Result<Vec<ProjectReport>,
 }
 
 #[tauri::command]
+fn rollbackable_ops(state: State<'_, AppState>, limit: usize) -> Vec<i64> {
+    state.0.rollbackable_ops(limit)
+}
+
+/// Explicit user action. With `dry_run` it only returns the exact commands.
+#[tauri::command]
+async fn rollback(state: State<'_, AppState>, op_id: i64, dry_run: bool) -> Result<OpResult, String> {
+    let e = state.0.clone();
+    spawn_blocking(move || e.rollback(op_id, dry_run)).await.map_err(err)
+}
+
+#[derive(serde::Serialize)]
+struct AppUpdateInfo {
+    current: String,
+    version: String,
+    notes: Option<String>,
+}
+
+fn updater_for(app: &AppHandle, cfg: &Config) -> Result<Option<tauri_plugin_updater::Updater>, String> {
+    let u = &cfg.updater;
+    if !u.enabled || u.endpoint.trim().is_empty() {
+        return Ok(None);
+    }
+    let url: tauri::Url = u.endpoint.trim().parse().map_err(|_| "invalid update endpoint URL".to_string())?;
+    let local = matches!(url.host_str(), Some("localhost") | Some("127.0.0.1"));
+    if url.scheme() != "https" && !local {
+        return Err("the update endpoint must use https".into());
+    }
+    let b = app.updater_builder().endpoints(vec![url]).map_err(err)?;
+    Ok(Some(b.build().map_err(err)?))
+}
+
+/// `None` when self-update is off, or when UpdateHub is current. Never installs anything.
+#[tauri::command]
+async fn check_app_update(app: AppHandle, state: State<'_, AppState>) -> Result<Option<AppUpdateInfo>, String> {
+    let Some(updater) = updater_for(&app, &state.0.config())? else { return Ok(None) };
+    Ok(updater.check().await.map_err(err)?.map(|u| AppUpdateInfo {
+        current: u.current_version.clone(),
+        version: u.version.clone(),
+        notes: u.body.clone(),
+    }))
+}
+
+/// Downloads, verifies the signature against the key embedded in the app, installs, restarts.
+/// Only ever called from an explicit click.
+#[tauri::command]
+async fn install_app_update(app: AppHandle, state: State<'_, AppState>) -> Result<(), String> {
+    let Some(updater) = updater_for(&app, &state.0.config())? else { return Err("self-update is not enabled".into()) };
+    let Some(update) = updater.check().await.map_err(err)? else { return Err("already up to date".into()) };
+    update.download_and_install(|_, _| {}, || {}).await.map_err(err)?;
+    app.restart()
+}
+
+#[tauri::command]
 fn get_config(state: State<'_, AppState>) -> Config {
     state.0.config()
 }
@@ -190,10 +245,11 @@ fn main() {
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| show_main(app)))
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, Some(vec!["--minimized"])))
         .manage(AppState(engine.clone()))
         .invoke_handler(tauri::generate_handler![
-            check_all, upgrade, scan_projects, get_config, set_config, operations, command_log, operations_csv
+            check_all, upgrade, scan_projects, rollbackable_ops, rollback, check_app_update, install_app_update, get_config, set_config, operations, command_log, operations_csv
         ])
         .on_window_event(|window, event| {
             // Closing the window keeps UpdateHub alive in the tray (Quit is in the tray menu).

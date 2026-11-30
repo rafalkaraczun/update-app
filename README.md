@@ -1,4 +1,4 @@
-# UpdateHub (Stage 4 of 5)
+# UpdateHub (Stage 5 of 5)
 
 Detects installed apps and dev packages, checks whether they are up to date, and
 updates them according to your policies. Windows + macOS, built with Tauri 2
@@ -6,15 +6,15 @@ updates them according to your policies. Windows + macOS, built with Tauri 2
 
 ## Status
 
-Stage 4 of 5. Implemented: **project scanner + vulnerability audit (read-only)**, core, adapters **winget, Chocolatey, Scoop, PowerShell Gallery
+Stage 5 of 5. Implemented: **per-operation rollback, installers, release workflow, optional self-update**, **project scanner + vulnerability audit (read-only)**, core, adapters **winget, Chocolatey, Scoop, PowerShell Gallery
 modules, Homebrew, Mac App Store (mas), npm (global), pipx, uv tool, rustup, cargo install,
 conda/mamba (base), .NET tools, Ruby gems**, update table, manual update with dry-run preview, audit log (SQLite),
 CSV/JSON export, PL/EN UI, light/dark theme, CLI, **scheduler (interval + at start),
 service window, battery / metered-connection gates, tray / menu-bar icon with update
 counter, native notifications, autostart, running-app detection**.
 Not yet: remaining adapters from the spec (pnpm/yarn, Node/Python version managers, Go,
-Composer, SDKMAN, Windows Update / softwareupdate / .app info), rollback, elevation, installers,
-signing and self-update. See "Known limitations".
+Composer, SDKMAN, Windows Update / softwareupdate / .app info), on-demand elevation, a pass of the
+unverified parts on real macOS / real tools (see RELEASING.md and "Test fixtures"). See "Known limitations".
 
 ## Requirements
 
@@ -26,7 +26,7 @@ signing and self-update. See "Known limitations".
 
 ```
 cd ui && npm install
-npx tauri dev            # GUI (run from ui/, or `cargo tauri dev` from the repo root)
+ui/node_modules/.bin/tauri dev   # GUI, from the repository root
 cargo run -p updatehub-cli -- check
 cargo test -p updatehub-core -p updatehub-cli
 ```
@@ -37,7 +37,8 @@ for Task Scheduler / launchd), `updatehub history [--csv]`.
 Nothing is upgraded without an explicit command.
 
 Config and data live in `%APPDATA%\UpdateHub` / `~/Library/Application Support/UpdateHub`
-(`config.toml`, `history.db`, `snapshots/`).
+(`config.toml`, `history.db`, `snapshots/`). Set `UPDATEHUB_DATA_DIR` to use a different folder
+(useful for trying things out without touching your real history).
 
 ## Scheduling and automatic upgrades
 
@@ -50,6 +51,21 @@ Running applications are skipped (never closed or killed); a manual "run anyway"
 exists in the confirm dialog, the scheduler never uses it. Closing the window keeps the app
 in the tray; "Quit" is in the tray menu. Autostart uses the OS login mechanism (registry Run
 key on Windows, LaunchAgent on macOS) and starts minimised.
+
+## Rollback
+
+History tab: **Roll back** puts one package back to the version it had before that upgrade
+(`updatehub rollback <operation-id> [--dry-run]`). It previews the exact commands, takes a snapshot
+first, verifies the installed version afterwards, and logs the rollback. Supported where the manager
+can reinstall a version reliably: npm, pipx, uv tool, cargo install, gems, Chocolatey (needs an
+elevated process) and PowerShell modules. For winget, Homebrew, Scoop, mas, rustup, conda and
+.NET tools the snapshot is a record only and the button is not offered. An upgrade can be rolled
+back once.
+
+## Installers and releases
+
+See [RELEASING.md](RELEASING.md): local `tauri build`, CI release workflow, code signing, and the
+(off by default) self-update.
 
 ## Projects (read-only report)
 
@@ -126,7 +142,7 @@ have **not** yet been verified against a real installation.
   misalign columns. The planned fix is the `Microsoft.WinGet.Client` PowerShell module.
 - winget `upgrade` skips packages that need explicit targeting (second table) and
   pins; they are not listed.
-- Rollback: snapshots are recorded; automatic restore is not implemented yet.
+- Rollback is per package and only for the managers listed above; there is no whole-snapshot restore.
 - Elevation flow (UAC / macOS auth dialog) is not implemented: operations that need it
   are reported as `needs-elevation` instead of being run.
 - Running-app detection is heuristic (package id / name vs process name and file description).
