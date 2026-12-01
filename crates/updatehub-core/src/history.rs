@@ -133,7 +133,9 @@ impl History {
 
     pub fn operations_csv(&self, limit: usize) -> Result<String> {
         fn esc(s: &str) -> String {
-            format!("\"{}\"", s.replace('"', "\"\""))
+            // A cell starting with = + - @ (or tab/CR) is run as a formula by Excel: prefix it.
+            let guard = if s.starts_with(['=', '+', '-', '@', '\t', '\r']) { "'" } else { "" };
+            format!("\"{guard}{}\"", s.replace('"', "\"\""))
         }
         let mut out = String::from("ts,adapter,package,from,to,origin,status,message,commands\n");
         for o in self.recent_operations(limit)? {

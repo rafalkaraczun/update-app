@@ -338,7 +338,17 @@ impl Engine {
             && items.iter().any(|p| self.adapter(&p.adapter).is_some_and(|a| a.checks_running_apps()));
         let procs = if needs_procs { running::list(self.runner.as_ref()) } else { vec![] };
         let mut by_adapter: Vec<(String, Vec<&Outdated>)> = vec![];
+        let mut rejected: Vec<OpResult> = vec![];
         for p in items {
+            // The rows come from the UI (IPC), so they are untrusted input: refuse anything that
+            // could be read by a package manager as an option or that carries control characters.
+            if let Err(why) = validate_item(p) {
+                if !opts.dry_run {
+                    self.history.log_operation(&p.adapter, &p.id, &p.current, &p.available, kind.origin(), "refused", &why, &[]);
+                }
+                rejected.push(Self::result(p, "refused", vec![], &why));
+                continue;
+            }
             match by_adapter.iter_mut().find(|(id, _)| *id == p.adapter) {
                 Some((_, v)) => v.push(p),
                 None => by_adapter.push((p.adapter.clone(), vec![p])),
@@ -355,7 +365,26 @@ impl Engine {
                     })
                 })
                 .collect();
-            handles.into_iter().flat_map(|h| h.join().expect("upgrade thread panicked")).collect()
+            let mut out: Vec<OpResult> = handles.into_iter().flat_map(|h| h.join().expect("upgrade thread panicked")).collect();
+            out.extend(rejected);
+            out
         })
     }
+}
+
+/// A package id or version is passed to package managers as a separate argument (never through a
+/// shell), but a leading `-` would still be parsed as an option (`--registry=...`), and control
+/// characters have no place in either. Everything else is left alone: real ids use many characters.
+pub fn safe_token(s: &str) -> bool {
+    !s.is_empty() && s.len() <= 300 && !s.starts_with('-') && !s.chars().any(|c| c.is_control()) && s.trim() == s
+}
+
+pub fn validate_item(p: &Outdated) -> Result<(), String> {
+    if !safe_token(&p.id) {
+        return Err("refused: unsafe package id".into());
+    }
+    if !safe_token(&p.available) {
+        return Err("refused: unsafe version string".into());
+    }
+    Ok(())
 }

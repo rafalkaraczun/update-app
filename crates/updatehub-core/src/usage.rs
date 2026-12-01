@@ -300,7 +300,26 @@ fn run_script(r: &dyn CommandRunner, script: &str, tag: &str) -> Option<String> 
 }
 
 pub fn script_path(tag: &str) -> PathBuf {
-    std::env::temp_dir().join(format!("updatehub-usage-{}-{}.ps1", std::process::id(), tag))
+    // Unpredictable name: another process cannot guess it and plant a file there first.
+    let nonce = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
+    std::env::temp_dir().join(format!("updatehub-usage-{}-{}-{:x}.ps1", std::process::id(), tag, nonce))
+}
+
+/// Characters that are safe in a copied command line without quoting.
+pub fn plain_name(s: &str) -> bool {
+    !s.is_empty() && s.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_' | '+' | '@'))
+}
+
+/// The hint is text the user may paste into a terminal, and the id comes from installed-app data.
+/// Anything that could break out of the quotes (or run a second command) gets a plain instruction.
+pub fn hint_winget(id: &str) -> String {
+    if plain_name(id) && !id.starts_with('-') {
+        format!("winget uninstall --id {id}")
+    } else if id.chars().any(|c| c.is_control() || matches!(c, '"' | '`' | '$' | '&' | '|' | ';' | '<' | '>' | '%' | '^' | '\'')) || id.starts_with('-') {
+        "Settings -> Apps -> Installed apps -> Uninstall".to_string()
+    } else {
+        format!("winget uninstall --id \"{id}\"")
+    }
 }
 
 /// Pure classification, so it can be tested without a system.
@@ -410,14 +429,10 @@ impl Engine {
         let hints = move |a: &InstalledApp| -> String {
             if cfg!(windows) {
                 if let Some((_, id)) = winget_ids.iter().find(|(n, _)| *n == norm(&a.name)) {
-                    return if id.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_' | '+')) {
-                        format!("winget uninstall --id {id}")
-                    } else {
-                        format!("winget uninstall --id \"{id}\"")
-                    };
+                    return hint_winget(id);
                 }
                 a.uninstall.clone()
-            } else if let Some(c) = casks.iter().find(|c| norm(c) == norm(&a.name)) {
+            } else if let Some(c) = casks.iter().find(|c| norm(c) == norm(&a.name) && plain_name(c)) {
                 format!("brew uninstall --cask {c}")
             } else {
                 format!("Move to Trash: {}", a.install_location)
