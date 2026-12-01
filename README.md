@@ -4,6 +4,8 @@ Detects installed apps and dev packages, checks whether they are up to date, and
 updates them according to your policies. Windows + macOS, built with Tauri 2
 (Rust core, React + TypeScript UI).
 
+**Installing on a new Windows / macOS machine: see [INSTALL.md](INSTALL.md).**
+
 ## Status
 
 All five planned stages are implemented. Implemented: **unused-apps report, per-operation rollback, installers, release workflow, optional self-update**, **project scanner + vulnerability audit (read-only)**, core, adapters **winget, Chocolatey, Scoop, PowerShell Gallery
