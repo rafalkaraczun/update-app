@@ -102,6 +102,32 @@ fn publish(app: &AppHandle, engine: &Engine, out: &CycleOutcome, notifications: 
     }
 }
 
+/// One-line summary shown when a manual upgrade run finishes. `None` for dry runs and empty
+/// runs (nothing happened, nothing to announce).
+fn completion_message(results: &[OpResult], pl: bool) -> Option<(String, String)> {
+    let real: Vec<&OpResult> = results.iter().filter(|r| r.status != "dry-run").collect();
+    if real.is_empty() {
+        return None;
+    }
+    let ok = real.iter().filter(|r| matches!(r.status.as_str(), "success" | "unverified")).count();
+    let failed: Vec<String> = real.iter().filter(|r| r.status == "failed").map(|r| r.package.clone()).collect();
+    let other = real.len() - ok - failed.len();
+    let title = match (pl, failed.is_empty()) {
+        (true, true) => "UpdateHub: aktualizacje zakończone",
+        (true, false) => "UpdateHub: aktualizacje zakończone z błędami",
+        (false, true) => "UpdateHub: updates finished",
+        (false, false) => "UpdateHub: updates finished with errors",
+    };
+    let mut body = if pl { format!("Zaktualizowano: {ok}") } else { format!("Updated: {ok}") };
+    if !failed.is_empty() {
+        body.push_str(&format!("{}{}", if pl { ", błędy: " } else { ", failed: " }, summarize(&failed)));
+    }
+    if other > 0 {
+        body.push_str(&format!("{}{}", if pl { ", pominięto: " } else { ", skipped: " }, other));
+    }
+    Some((title.to_string(), body))
+}
+
 fn run_cycle_and_publish(app: &AppHandle, engine: &Engine, auto: bool, notifications: bool) {
     let out = engine.run_cycle(chrono::Local::now().time(), auto, false);
     publish(app, engine, &out, notifications);
@@ -133,6 +159,7 @@ async fn check_all(app: AppHandle, state: State<'_, AppState>) -> Result<Vec<Ada
 /// `kind`: "selected" (explicit click) or "safe" (no major / unknown jumps).
 #[tauri::command]
 async fn upgrade(
+    app: AppHandle,
     state: State<'_, AppState>,
     items: Vec<Outdated>,
     kind: String,
@@ -141,9 +168,18 @@ async fn upgrade(
 ) -> Result<Vec<OpResult>, String> {
     let e = state.0.clone();
     let kind = if kind == "safe" { UpgradeKind::Safe } else { UpgradeKind::Selected };
-    spawn_blocking(move || e.upgrade(&items, kind, UpgradeOpts { dry_run, ignore_running }))
+    let cfg = e.config();
+    let results = spawn_blocking(move || e.upgrade(&items, kind, UpgradeOpts { dry_run, ignore_running }))
         .await
-        .map_err(err)
+        .map_err(err)?;
+    // Tell the user when the window is not in front (hidden in the tray or another app focused).
+    let focused = app.get_webview_window("main").and_then(|w| w.is_focused().ok()).unwrap_or(false);
+    if cfg.schedule.notifications && !focused {
+        if let Some((title, body)) = completion_message(&results, is_pl(&cfg)) {
+            notify(&app, &title, &body);
+        }
+    }
+    Ok(results)
 }
 
 /// Read-only scan of the configured project folders. Never modifies a project.
@@ -332,4 +368,36 @@ fn main() {
         })
         .run(tauri::generate_context!())
         .expect("error while running UpdateHub");
+}
+
+#[cfg(test)]
+mod completion_tests {
+    use super::*;
+
+    fn r(pkg: &str, status: &str) -> OpResult {
+        OpResult {
+            key: format!("npm:{pkg}"), adapter: "npm".into(), package: pkg.into(), from: "1".into(), to: "2".into(),
+            status: status.into(), commands: vec![], message: String::new(),
+        }
+    }
+
+    #[test]
+    fn dry_run_and_empty_runs_say_nothing() {
+        assert!(completion_message(&[], true).is_none());
+        assert!(completion_message(&[r("a", "dry-run"), r("b", "dry-run")], false).is_none());
+    }
+
+    #[test]
+    fn all_successful() {
+        let (t, b) = completion_message(&[r("a", "success"), r("b", "unverified")], false).unwrap();
+        assert_eq!(t, "UpdateHub: updates finished");
+        assert_eq!(b, "Updated: 2");
+    }
+
+    #[test]
+    fn failures_and_skips_are_reported_in_polish() {
+        let (t, b) = completion_message(&[r("a", "success"), r("b", "failed"), r("c", "skipped-running")], true).unwrap();
+        assert_eq!(t, "UpdateHub: aktualizacje zakończone z błędami");
+        assert_eq!(b, "Zaktualizowano: 1, błędy: b, pominięto: 1");
+    }
 }
