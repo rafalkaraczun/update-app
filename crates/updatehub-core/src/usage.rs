@@ -13,7 +13,7 @@ use crate::engine::Engine;
 use crate::exec::{CommandRunner, CommandSpec};
 use chrono::{DateTime, NaiveDate, Utc};
 use serde::{Deserialize, Serialize};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 const MAX_LAUNCH_GAP_YEAR: i32 = 2005; // earlier timestamps are an empty FILETIME, not a real launch
 
@@ -209,7 +209,9 @@ pub fn match_evidence(app: &InstalledApp, ev: &[Evidence]) -> (Option<DateTime<U
     let (mut last, mut count, mut found) = (None::<DateTime<Utc>>, 0u32, false);
     for e in ev {
         let p = clean_path(&e.path);
-        let base = Path::new(&p).file_stem().map(|s| norm(&s.to_string_lossy())).unwrap_or_default();
+        // Windows paths must split on `\` even when this code runs on macOS/Linux (Path would not).
+        let file = p.rsplit(['\\', '/']).next().unwrap_or("");
+        let base = norm(file.rsplit_once('.').map_or(file, |(stem, _)| stem));
         let by_loc = loc.len() > 6 && (p == loc || p.starts_with(&format!("{loc}\\")));
         let by_icon = !icon.is_empty() && icon.ends_with(".exe") && p == icon;
         let by_name = base.len() >= 5 && !GENERIC.contains(&base.as_str()) && name.contains(&base);
