@@ -30,6 +30,10 @@ fn column_starts(header: &[char]) -> Vec<usize> {
     v
 }
 
+fn word_starts(header: &[char]) -> Vec<usize> {
+    (0..header.len()).filter(|&i| !header[i].is_whitespace() && (i == 0 || header[i - 1].is_whitespace())).collect()
+}
+
 fn slice(line: &[char], from: usize, to: Option<usize>) -> String {
     let end = to.unwrap_or(line.len()).min(line.len());
     if from >= end {
@@ -63,7 +67,14 @@ pub fn parse_table(stdout: &str) -> Vec<Row> {
         return vec![];
     }
     let header: Vec<char> = lines[sep - 1].chars().collect();
-    let starts = column_starts(&header);
+    let mut starts = column_starts(&header);
+    // When every column is as narrow as its heading, winget separates them with a single space
+    // and the 2-space rule above would merge them. A header of exactly 4 or 5 words is the plain
+    // `Name Id Version [Available] Source` layout, so split on words instead.
+    let words = word_starts(&header);
+    if (4..=5).contains(&words.len()) && words.len() > starts.len() {
+        starts = words;
+    }
     if starts.len() < 3 {
         return vec![];
     }
@@ -119,6 +130,26 @@ pub fn parse_outdated(stdout: &str) -> Vec<Outdated> {
         .collect()
 }
 
+/// Marker stored in `Outdated::kind` for rows `winget list` reports as upgradable but that
+/// `winget upgrade` does not offer.
+pub const UNCONFIRMED: &str = "unconfirmed";
+
+/// `winget list` sometimes shows an "Available" version that `winget upgrade` refuses to offer:
+/// several catalogue packages can share one product code (qBittorrent vs. a fork), the package may
+/// be pinned, or it needs an explicit target. Offering those would risk installing the wrong
+/// package, so they are returned as info-only rows and never become upgradable.
+pub fn unconfirmed(list_stdout: &str, confirmed: &[Outdated]) -> Vec<Outdated> {
+    parse_outdated(list_stdout)
+        .into_iter()
+        .filter(|r| !confirmed.iter().any(|c| c.id == r.id))
+        .map(|mut r| {
+            r.informational = true;
+            r.kind = Some(UNCONFIRMED.into());
+            r
+        })
+        .collect()
+}
+
 impl PackageAdapter for Winget {
     fn id(&self) -> &'static str {
         ID
@@ -170,6 +201,11 @@ impl PackageAdapter for Winget {
         if parsed.is_empty() && !out.success() {
             anyhow::bail!("winget upgrade failed (exit {:?}): {}", out.exit_code, out.stderr.trim());
         }
+        // Second opinion from `winget list`; best effort, a failure here changes nothing.
+        let listed = r.run(&CommandSpec::new(ID, "winget", &["list", "--accept-source-agreements", "--disable-interactivity"]));
+        let extra = if listed.success() && !listed.timed_out { unconfirmed(&listed.stdout, &parsed) } else { vec![] };
+        let mut parsed = parsed;
+        parsed.extend(extra);
         Ok(parsed)
     }
 

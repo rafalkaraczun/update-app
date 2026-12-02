@@ -335,7 +335,7 @@ export default function App() {
                   <td className="mono">{r.available}</td>
                   <td><span className={`badge ${r.change}`}>{t.changes[r.change]}</span></td>
                   <td>
-                    {r.informational ? <span className="muted">{t.infoOnly}</span> : (
+                    {r.informational ? <span className="muted" title={r.kind === "unconfirmed" ? t.unconfirmedHint : undefined}>{r.kind === "unconfirmed" ? t.unconfirmed : t.infoOnly}</span> : (
                       <select value={effectiveMode(r)} onChange={(e) => setPackageMode(r, e.target.value as Mode)}>
                         {MODES.map((m) => <option key={m} value={m}>{t.modes[m]}</option>)}
                       </select>
