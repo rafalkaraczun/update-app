@@ -20,6 +20,8 @@ Then open the repository -> **Releases** and download:
    WebView2 is built into Windows 11; on Windows 10 the installer fetches it if missing.
 
 ### macOS
+
+**Full step-by-step guide (tools, build, install, troubleshooting): [MACOS.md](MACOS.md).**
 1. Open the `.dmg` and drag UpdateHub to **Applications**.
 2. The app is not signed or notarized, so Gatekeeper blocks it at first.
    Right-click the app -> **Open** -> **Open**. If that is not enough:

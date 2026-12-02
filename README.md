@@ -4,7 +4,7 @@ Detects installed apps and dev packages, checks whether they are up to date, and
 updates them according to your policies. Windows + macOS, built with Tauri 2
 (Rust core, React + TypeScript UI).
 
-**Installing on a new Windows / macOS machine: see [INSTALL.md](INSTALL.md).**
+**Installing on a new machine: [INSTALL.md](INSTALL.md) (Windows + overview). macOS, step by step: [MACOS.md](MACOS.md).**
 
 ## Status
 
