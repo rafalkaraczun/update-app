@@ -6,6 +6,7 @@ pub mod exec;
 pub mod history;
 pub mod inventory;
 pub mod model;
+pub mod pathenv;
 pub mod policy;
 pub mod projects;
 pub mod rollback;

@@ -381,8 +381,17 @@ fn main() {
             });
             Ok(())
         })
-        .run(tauri::generate_context!())
-        .expect("error while running UpdateHub");
+        .build(tauri::generate_context!())
+        .expect("error while building UpdateHub")
+        .run(|app, event| {
+            // macOS: clicking the Dock icon while the window is hidden in the menu bar must reopen it.
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Reopen { .. } = event {
+                show_main(app);
+            }
+            #[cfg(not(target_os = "macos"))]
+            let _ = (app, event);
+        });
 }
 
 #[cfg(test)]

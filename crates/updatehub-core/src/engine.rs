@@ -90,6 +90,8 @@ pub struct UpgradeOpts {
 
 impl Engine {
     pub fn new() -> Result<Self> {
+        // A GUI app does not inherit the shell's PATH on macOS: without this, brew/npm/cargo look missing.
+        crate::pathenv::ensure_tool_path();
         let dir = data_dir();
         std::fs::create_dir_all(&dir)?;
         let history = Arc::new(History::open(&dir.join("history.db"))?);

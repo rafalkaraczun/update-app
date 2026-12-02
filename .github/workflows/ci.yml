@@ -11,10 +11,10 @@ jobs:
         os: [windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
@@ -28,3 +28,5 @@ jobs:
           npm run build
       - name: Build desktop app (no installers yet)
         run: cargo build -p updatehub-app
+      - name: Desktop app unit tests
+        run: cargo test -p updatehub-app
