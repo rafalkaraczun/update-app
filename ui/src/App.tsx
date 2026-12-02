@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  api, UnusedReport, UnusedApp, AppUpdateInfo, AdapterReport, CommandRecord, Config, ProjectReport, Mode, OperationRecord, OpResult, Outdated, OutdatedRow, Rule,
+  api, Inventory, InventoryApp, VersionHint, UnusedReport, UnusedApp, AppUpdateInfo, AdapterReport, CommandRecord, Config, ProjectReport, Mode, OperationRecord, OpResult, Outdated, OutdatedRow, Rule,
 } from "./api";
 import { listen } from "@tauri-apps/api/event";
 import { open as pickFolder } from "@tauri-apps/plugin-dialog";
 import { Lang, tr } from "./i18n";
 
-type Tab = "updates" | "history" | "logs" | "projects" | "unused" | "settings";
+type Tab = "updates" | "history" | "logs" | "projects" | "installed" | "unused" | "settings";
 type SortCol = "name" | "adapter" | "current" | "available" | "change" | "mode";
 const MODES: Mode[] = ["notify", "auto", "ignore", "pin"];
 const MAJORISH = (r: Outdated) => r.change === "major" || r.change === "unknown";
@@ -46,6 +46,12 @@ export default function App() {
   const [cmds, setCmds] = useState<CommandRecord[]>([]);
   const [projReports, setProjReports] = useState<ProjectReport[] | null>(null);
   const [scanning, setScanning] = useState(false);
+  const [inv, setInv] = useState<Inventory | null>(null);
+  const [invBusy, setInvBusy] = useState(false);
+  const [invFilter, setInvFilter] = useState<"all" | "unused" | "no_data" | "unmanaged" | "components">("all");
+  const [invQuery, setInvQuery] = useState("");
+  const [hints, setHints] = useState<VersionHint[] | null>(null);
+  const [hintBusy, setHintBusy] = useState(false);
   const [unusedRep, setUnusedRep] = useState<UnusedReport | null>(null);
   const [unusedBusy, setUnusedBusy] = useState(false);
   const [copied, setCopied] = useState<string | null>(null);
@@ -200,6 +206,32 @@ export default function App() {
     } catch (e) { setError(String(e)); } finally { setBusy(false); }
   };
 
+  const loadInventory = async () => {
+    setInvBusy(true);
+    setError(null);
+    try { setInv(await api.inventory(config?.unused.threshold_days ?? 365)); setHints(null); } catch (e) { setError(String(e)); } finally { setInvBusy(false); }
+  };
+
+  const findHints = async () => {
+    if (!inv) return;
+    setHintBusy(true);
+    setError(null);
+    try {
+      const todo = inv.apps.filter((a) => !a.managed_by && !a.component).map((a) => [a.name, a.version, a.publisher] as [string, string, string]);
+      setHints(await api.versionHints(todo));
+    } catch (e) { setError(String(e)); } finally { setHintBusy(false); }
+  };
+
+  const keepInv = (a: InventoryApp) => {
+    if (!config) return;
+    saveConfig({ ...config, unused: { ...config.unused, keep: [...config.unused.keep, a.key] } });
+    setInv((i) => i && { ...i, apps: i.apps.map((x) => (x.key === a.key ? { ...x, kept: true } : x)) });
+  };
+
+  const copyInv = async (a: InventoryApp) => {
+    try { await navigator.clipboard.writeText(a.uninstall_hint); setCopied(a.key); setTimeout(() => setCopied(null), 1500); } catch { /* clipboard unavailable */ }
+  };
+
   const findUnused = async (days?: number) => {
     setUnusedBusy(true);
     setError(null);
@@ -248,8 +280,8 @@ export default function App() {
       <header>
         <h1>UpdateHub</h1>
         <nav>
-          {(["updates", "history", "logs", "projects", "unused", "settings"] as Tab[]).map((x) => (
-            <button key={x} className={tab === x ? "tab active" : "tab"} onClick={() => setTab(x)}>{x === "unused" ? t.unusedTab : t[x]}</button>
+          {(["updates", "history", "logs", "projects", "installed", "unused", "settings"] as Tab[]).map((x) => (
+            <button key={x} className={tab === x ? "tab active" : "tab"} onClick={() => setTab(x)}>{x === "unused" ? t.unusedTab : x === "installed" ? t.installedTab : t[x]}</button>
           ))}
         </nav>
         <div className="spacer" />
@@ -445,6 +477,62 @@ export default function App() {
               ))}
             </div>
           ))}
+        </main>
+      )}
+
+      {tab === "installed" && config && (
+        <main>
+          <p className="muted">{t.iIntro}</p>
+          <section className="toolbar">
+            <input type="search" placeholder={t.iSearch} value={invQuery} onChange={(e) => setInvQuery(e.target.value)} />
+            <button className="primary" disabled={invBusy} onClick={loadInventory}>{invBusy ? t.iLoading : t.iLoad}</button>
+            <button disabled={!inv || hintBusy} onClick={findHints}>{hintBusy ? t.iHinting : t.iHints}</button>
+          </section>
+          {inv && (() => {
+            const q = invQuery.trim().toLowerCase();
+            const hintOf = (a: InventoryApp) => hints?.find((h) => h.key === a.key);
+            const shown = inv.apps.filter((a) => {
+              if (q && !(a.name.toLowerCase().includes(q) || a.publisher.toLowerCase().includes(q))) return false;
+              switch (invFilter) {
+                case "components": return a.component;
+                case "unused": return !a.component && !a.kept && a.status === "unused";
+                case "no_data": return !a.component && !a.kept && (a.status === "no_data" || a.status === "cli");
+                case "unmanaged": return !a.component && !a.managed_by;
+                default: return !a.component;
+              }
+            });
+            const mb = Math.round(shown.reduce((n, a) => n + (a.size_mb ?? 0), 0));
+            return (
+              <>
+                <p className="muted small">{inv.apps.filter((a) => !a.component).length} {t.iCount} · {inv.managed} {t.iManagedCount} · {inv.unmanaged} {t.iUnmanagedCount} · {shown.length} / {mb} MB</p>
+                <div className="toolbar">
+                  {(["all", "unused", "no_data", "unmanaged", "components"] as const).map((f) => (
+                    <button key={f} className={invFilter === f ? "tab active" : "tab"} onClick={() => setInvFilter(f)}>
+                      {{ all: t.iAll, unused: t.iUnused, no_data: t.iNoData, unmanaged: t.iUnmanaged, components: t.iComponents }[f]}
+                    </button>
+                  ))}
+                </div>
+                {hints && <p className="muted small">{hints.length ? t.iHintNote : t.iHintNone}</p>}
+                <table className="mini"><tbody>
+                  {shown.map((a) => {
+                    const h = hintOf(a);
+                    return (
+                      <tr key={a.key + a.version}>
+                        <td>{a.name}<div className="muted small">{a.publisher}</div></td>
+                        <td className="mono small">{a.version}{h && <div className="badge minor" title={t.iHintNote}>{t.iHintFound}: {h.candidate_version} ({h.candidate_id})</div>}</td>
+                        <td className="small">{t.iManagedBy}: {a.managed_by ?? t.iNone}</td>
+                        <td className="small">{a.last_used ? `${a.last_used} (${a.days_unused} ${t.uAgo})` : t.iNever}</td>
+                        <td className="small">{a.size_mb ? `${a.size_mb} MB` : ""}</td>
+                        <td>{!a.kept && <button onClick={() => keepInv(a)}>{t.uKeep}</button>} <button onClick={() => copyInv(a)} title={a.uninstall_hint}>{copied === a.key ? t.uCopied : t.uCopy}</button></td>
+                      </tr>
+                    );
+                  })}
+                  {!shown.length && <tr><td className="empty">{t.uEmpty}</td></tr>}
+                </tbody></table>
+                <p className="muted small">{inv.note}</p>
+              </>
+            );
+          })()}
         </main>
       )}
 

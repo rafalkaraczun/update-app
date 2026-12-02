@@ -4,6 +4,7 @@ pub mod config;
 pub mod engine;
 pub mod exec;
 pub mod history;
+pub mod inventory;
 pub mod model;
 pub mod policy;
 pub mod projects;

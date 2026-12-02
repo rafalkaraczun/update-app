@@ -68,6 +68,9 @@ export interface Audit { native: boolean; osv: boolean }
 
 export interface UnusedApp { key: string; name: string; version: string; publisher: string; last_used: string | null; days_unused: number | null; run_count: number; size_mb: number | null; install_date: string | null; uninstall_hint: string }
 export interface UnusedReport { threshold_days: number; unused: UnusedApp[]; no_data: UnusedApp[]; cli_like: UnusedApp[]; recent: number; kept: number; note: string }
+export interface InventoryApp { key: string; name: string; version: string; publisher: string; size_mb: number | null; install_date: string | null; last_used: string | null; days_unused: number | null; run_count: number; managed_by: string | null; package_id: string | null; component: boolean; status: "recent" | "unused" | "no_data" | "cli" | "new"; kept: boolean; uninstall_hint: string }
+export interface Inventory { threshold_days: number; apps: InventoryApp[]; managed: number; unmanaged: number; note: string }
+export interface VersionHint { key: string; name: string; installed: string; candidate_id: string; candidate_name: string; candidate_version: string }
 export interface UnusedCfg { threshold_days: number; keep: string[] }
 
 export interface AppUpdateInfo { current: string; version: string; notes: string | null }
@@ -117,6 +120,8 @@ export const api = {
   upgrade: (items: Outdated[], kind: "selected" | "safe", dryRun: boolean, ignoreRunning = false) =>
     invoke<OpResult[]>("upgrade", { items, kind, dryRun, ignoreRunning }),
   scanProjects: () => invoke<ProjectReport[]>("scan_projects"),
+  inventory: (days: number) => invoke<Inventory>("inventory", { days }),
+  versionHints: (apps: [string, string, string][]) => invoke<VersionHint[]>("version_hints", { apps }),
   unusedApps: (days: number) => invoke<UnusedReport>("unused_apps", { days }),
   rollbackableOps: (limit: number) => invoke<number[]>("rollbackable_ops", { limit }),
   rollback: (opId: number, dryRun: boolean) => invoke<OpResult>("rollback", { opId, dryRun }),

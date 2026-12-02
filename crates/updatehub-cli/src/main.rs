@@ -213,6 +213,56 @@ fn run() -> Result<()> {
                 println!("\n{}", rep.note);
             }
         }
+        "inventory" => {
+            // Read-only list of everything installed, managed by a package manager or not.
+            let days = args
+                .iter()
+                .position(|a| a == "--days")
+                .and_then(|i| args.get(i + 1))
+                .and_then(|n| n.parse().ok())
+                .unwrap_or(engine.config().unused.threshold_days);
+            let inv = engine.inventory(days);
+            if flag("--hints") {
+                // Looks unmanaged apps up by exact name in the winget catalogue (hints only).
+                let todo: Vec<(String, String, String)> = inv
+                    .apps
+                    .iter()
+                    .filter(|a| a.managed_by.is_none() && !a.component)
+                    .map(|a| (a.name.clone(), a.version.clone(), a.publisher.clone()))
+                    .collect();
+                let hints = engine.version_hints(&todo);
+                if json {
+                    println!("{}", serde_json::to_string_pretty(&hints)?);
+                } else if hints.is_empty() {
+                    println!("No hints found (this does not mean there are no updates).");
+                } else {
+                    for h in &hints {
+                        println!("  {:<40} {:<14} -> {}  ({})", h.name, h.installed, h.candidate_version, h.candidate_id);
+                    }
+                    println!("\nHints only: check it is the same program and update it yourself.");
+                }
+                return Ok(());
+            }
+            let only_unmanaged = flag("--unmanaged");
+            let apps: Vec<_> = inv.apps.iter().filter(|a| !a.component && (!only_unmanaged || a.managed_by.is_none())).collect();
+            if json {
+                println!("{}", serde_json::to_string_pretty(&inv)?);
+            } else {
+                println!("{} apps ({} managed by a package manager, {} not), components hidden", apps.len(), inv.managed, inv.unmanaged);
+                for a in apps {
+                    println!(
+                        "  {:<42} {:<16} {:<10} {}{}",
+                        a.name,
+                        a.version,
+                        a.managed_by.as_deref().unwrap_or("-"),
+                        a.last_used.as_deref().map(|d| format!("last used {d}")).unwrap_or_else(|| "no launch data".into()),
+                        a.size_mb.map(|s| format!(", {s} MB")).unwrap_or_default()
+                    );
+                }
+                println!("
+{}", inv.note);
+            }
+        }
         "history" => {
             let limit = args
                 .iter()

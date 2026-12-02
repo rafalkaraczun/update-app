@@ -250,7 +250,7 @@ pub fn parse_mdls(out: &str) -> (Option<DateTime<Utc>>, u32, Option<u64>, String
     (last, count, size, ver)
 }
 
-fn mac_inventory(r: &dyn CommandRunner) -> Vec<InstalledApp> {
+pub(crate) fn mac_inventory(r: &dyn CommandRunner) -> Vec<InstalledApp> {
     let mut dirs: Vec<PathBuf> = vec![PathBuf::from("/Applications")];
     if let Some(h) = dirs::home_dir() {
         dirs.push(h.join("Applications"));
@@ -288,7 +288,7 @@ fn mac_inventory(r: &dyn CommandRunner) -> Vec<InstalledApp> {
 
 // --------------------------------------------------------------------------- classification
 
-fn run_script(r: &dyn CommandRunner, script: &str, tag: &str) -> Option<String> {
+pub(crate) fn run_script(r: &dyn CommandRunner, script: &str, tag: &str) -> Option<String> {
     let path = script_path(tag);
     std::fs::write(&path, script).ok()?;
     let o = r.run(
