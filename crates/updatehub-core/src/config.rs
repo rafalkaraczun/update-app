@@ -166,7 +166,10 @@ impl Config {
         if let Some(p) = path.parent() {
             std::fs::create_dir_all(p)?;
         }
-        std::fs::write(path, toml::to_string_pretty(self)?)?;
+        // Write beside the file, then swap: a crash must not leave half a settings file.
+        let tmp = path.with_extension("toml.tmp");
+        std::fs::write(&tmp, toml::to_string_pretty(self)?)?;
+        std::fs::rename(&tmp, path)?;
         Ok(())
     }
 }

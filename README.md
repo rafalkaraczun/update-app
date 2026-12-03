@@ -42,6 +42,19 @@ Config and data live in `%APPDATA%\UpdateHub` / `~/Library/Application Support/U
 (`config.toml`, `history.db`, `snapshots/`). Set `UPDATEHUB_DATA_DIR` to use a different folder
 (useful for trying things out without touching your real history).
 
+## Your data across new versions
+
+History, version register, settings and snapshots live in the data folder (`%APPDATA%\UpdateHub`,
+`~/Library/Application Support/UpdateHub`), separate from the program. Installing a new version over the old
+one, or uninstalling and installing again, keeps them. Do not delete that folder.
+
+Before a new build opens the database for the first time (and otherwise once a week) UpdateHub copies
+`history.db` and `config.toml` to `backups/backup-<date-time>/` inside the data folder; the 10 newest copies
+are kept. To restore: quit UpdateHub, copy the two files from a backup over the ones in the data folder
+(delete `history.db-journal`, `-wal` or `-shm` files there if present), start the app.
+
+The copies are on the same disk. To survive a disk failure or a new computer, copy the data folder elsewhere.
+
 ## Scheduling and automatic upgrades
 
 Settings tab. Three independent layers must all agree before anything upgrades by itself:

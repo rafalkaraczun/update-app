@@ -183,7 +183,8 @@ cd ui; npm.cmd ci; cd ..
 .\target\release\bundle\nsis\UpdateHub_0.1.0_x64-setup.exe
 ```
 
-Your settings and history are kept.
+Your settings, history and version register are kept (they live in `%APPDATA%\UpdateHub`, and a backup copy
+is made automatically before the new version first uses them). You can simply install over the old version.
 
 ## Uninstall
 

@@ -1,5 +1,6 @@
 pub mod adapter;
 pub mod adapters;
+pub mod backup;
 pub mod config;
 pub mod engine;
 pub mod exec;

@@ -193,7 +193,9 @@ cd ui && npm ci && cd ..
 ui/node_modules/.bin/tauri build
 ```
 
-then repeat step 4 (quit the running app first).
+then repeat step 4 (quit the running app first). Your settings, history and version register are kept; a
+backup copy is made automatically before the new version first uses them
+(`~/Library/Application Support/UpdateHub/backups/`).
 
 ## Uninstall
 

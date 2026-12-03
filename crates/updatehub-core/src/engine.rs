@@ -94,6 +94,11 @@ impl Engine {
         crate::pathenv::ensure_tool_path();
         let dir = data_dir();
         std::fs::create_dir_all(&dir)?;
+        // Before this build touches the database. A failed copy must not stop the app.
+        let (program, fingerprint) = crate::backup::build_fingerprint();
+        if let Err(e) = crate::backup::backup_if_needed(&dir, &program, &fingerprint, chrono::Local::now()) {
+            eprintln!("UpdateHub: data backup failed: {e:#}");
+        }
         let history = Arc::new(History::open(&dir.join("history.db"))?);
         let config = Config::load(&dir.join("config.toml"))?;
         let runner: Arc<dyn CommandRunner> =
