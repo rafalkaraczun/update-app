@@ -135,6 +135,9 @@ back. To quit: menu-bar icon -> **Quit** (or Cmd+Q).
 4. Optional: **Installed** tab -> **Load** lists everything in `/Applications` with last-opened date and size.
    **Unused** shows apps not opened for a year. UpdateHub never removes anything; you do it yourself.
 
+5. **Version register** tab -> **Scan now** records everything installed with its version (macOS itself, apps,
+   Homebrew and other packages) and keeps old versions, so you can later check whether you had a vulnerable one.
+
 Where your data lives: `~/Library/Application Support/UpdateHub/` (settings, history, snapshots).
 Delete that folder to reset everything.
 

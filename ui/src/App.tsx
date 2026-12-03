@@ -5,8 +5,9 @@ import {
 import { listen } from "@tauri-apps/api/event";
 import { open as pickFolder } from "@tauri-apps/plugin-dialog";
 import { Lang, tr } from "./i18n";
+import RegisterTab from "./RegisterTab";
 
-type Tab = "updates" | "history" | "logs" | "projects" | "installed" | "unused" | "settings";
+type Tab = "updates" | "history" | "logs" | "projects" | "installed" | "register" | "unused" | "settings";
 type SortCol = "name" | "adapter" | "current" | "available" | "change" | "mode";
 const MODES: Mode[] = ["notify", "auto", "ignore", "pin"];
 const MAJORISH = (r: Outdated) => r.change === "major" || r.change === "unknown";
@@ -280,8 +281,8 @@ export default function App() {
       <header>
         <h1>UpdateHub</h1>
         <nav>
-          {(["updates", "history", "logs", "projects", "installed", "unused", "settings"] as Tab[]).map((x) => (
-            <button key={x} className={tab === x ? "tab active" : "tab"} onClick={() => setTab(x)}>{x === "unused" ? t.unusedTab : x === "installed" ? t.installedTab : t[x]}</button>
+          {(["updates", "history", "logs", "projects", "installed", "register", "unused", "settings"] as Tab[]).map((x) => (
+            <button key={x} className={tab === x ? "tab active" : "tab"} onClick={() => setTab(x)}>{x === "unused" ? t.unusedTab : x === "installed" ? t.installedTab : x === "register" ? t.registerTab : t[x]}</button>
           ))}
         </nav>
         <div className="spacer" />
@@ -535,6 +536,8 @@ export default function App() {
           })()}
         </main>
       )}
+
+      {tab === "register" && <RegisterTab t={t} onError={setError} download={download} />}
 
       {tab === "unused" && config && (
         <main>

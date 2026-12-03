@@ -41,6 +41,8 @@ Tools set up only in files that a login shell does not read (rare) are the usual
 - Installed tab -> Load: apps from `/Applications` and `~/Applications` with last-used dates.
 - Unused tab: apps not opened for the threshold; "Copy removal command" gives `brew uninstall --cask <name>` for casks, otherwise "Move to Trash: <path>".
 
+- Version register tab -> Scan now: macOS version, apps and Homebrew packages listed; a second scan reports 0 new / 0 gone.
+
 ## 4. Upgrade flow (use a harmless package)
 
 Pick one outdated, unimportant formula. Click Update -> a dry-run preview shows the exact `brew upgrade --formula <name>`; confirm; check Logs and History.

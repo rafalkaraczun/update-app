@@ -71,6 +71,11 @@ export interface UnusedReport { threshold_days: number; unused: UnusedApp[]; no_
 export interface InventoryApp { key: string; name: string; version: string; publisher: string; size_mb: number | null; install_date: string | null; last_used: string | null; days_unused: number | null; run_count: number; managed_by: string | null; package_id: string | null; component: boolean; status: "recent" | "unused" | "no_data" | "cli" | "new"; kept: boolean; uninstall_hint: string }
 export interface Inventory { threshold_days: number; apps: InventoryApp[]; managed: number; unmanaged: number; note: string }
 export interface VersionHint { key: string; name: string; installed: string; candidate_id: string; candidate_name: string; candidate_version: string }
+export interface SoftwareRow { source: string; item: string; name: string; version: string; publisher: string; first_seen: string; last_seen: string; removed_at: string | null; check_manually: boolean }
+export interface SourceStatus { source: string; first_ok: string | null; last_ok: string | null; error: string | null }
+export interface SoftwareQuery { text: string; from: string; below: string; present_only: boolean }
+export interface Register { rows: SoftwareRow[]; sources: SourceStatus[] }
+export interface RecordSummary { sources_ok: number; failed: string[]; present: number; added: number; removed: number }
 export interface UnusedCfg { threshold_days: number; keep: string[] }
 
 export interface AppUpdateInfo { current: string; version: string; notes: string | null }
@@ -122,6 +127,9 @@ export const api = {
   scanProjects: () => invoke<ProjectReport[]>("scan_projects"),
   inventory: (days: number) => invoke<Inventory>("inventory", { days }),
   versionHints: (apps: [string, string, string][]) => invoke<VersionHint[]>("version_hints", { apps }),
+  softwareSearch: (query: SoftwareQuery) => invoke<Register>("software_search", { query }),
+  softwareRecord: () => invoke<RecordSummary>("software_record"),
+  softwareCsv: (query: SoftwareQuery) => invoke<string>("software_csv", { query }),
   unusedApps: (days: number) => invoke<UnusedReport>("unused_apps", { days }),
   rollbackableOps: (limit: number) => invoke<number[]>("rollbackable_ops", { limit }),
   rollback: (opId: number, dryRun: boolean) => invoke<OpResult>("rollback", { opId, dryRun }),

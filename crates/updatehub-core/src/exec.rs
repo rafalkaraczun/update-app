@@ -10,7 +10,8 @@ use std::time::{Duration, Instant};
 
 pub const DEFAULT_TIMEOUT: Duration = Duration::from_secs(120);
 pub const UPGRADE_TIMEOUT: Duration = Duration::from_secs(1800);
-const MAX_CAPTURE: usize = 256 * 1024;
+/// Generous, because a silently cut package list would look like removed software.
+const MAX_CAPTURE: usize = 8 * 1024 * 1024;
 
 #[derive(Debug, Clone)]
 pub struct CommandSpec {
@@ -86,7 +87,8 @@ pub trait CommandRunner: Send + Sync {
 
 pub struct RealRunner;
 
-fn read_capped(mut r: impl Read) -> String {
+fn read_capped(mut r: impl Read) -> (String, bool) {
+    let mut truncated = false;
     let mut buf = Vec::new();
     let mut chunk = [0u8; 8192];
     loop {
@@ -95,11 +97,13 @@ fn read_capped(mut r: impl Read) -> String {
             Ok(n) => {
                 if buf.len() < MAX_CAPTURE {
                     buf.extend_from_slice(&chunk[..n]);
+                } else {
+                    truncated = true;
                 }
             }
         }
     }
-    String::from_utf8_lossy(&buf).into_owned()
+    (String::from_utf8_lossy(&buf).into_owned(), truncated)
 }
 
 impl CommandRunner for RealRunner {
@@ -157,10 +161,16 @@ impl CommandRunner for RealRunner {
                 Err(_) => break None,
             }
         };
+        let (stdout, cut) = out_h.map(|h| h.join().unwrap_or_default()).unwrap_or_default();
+        let (mut stderr, _) = err_h.map(|h| h.join().unwrap_or_default()).unwrap_or_default();
+        if cut {
+            stderr.push_str("\noutput too large, treated as failed");
+        }
         CommandOutput {
-            exit_code: status.and_then(|s| s.code()),
-            stdout: out_h.map(|h| h.join().unwrap_or_default()).unwrap_or_default(),
-            stderr: err_h.map(|h| h.join().unwrap_or_default()).unwrap_or_default(),
+            // Incomplete output must not pass as a result.
+            exit_code: if cut { None } else { status.and_then(|s| s.code()) },
+            stdout,
+            stderr,
             timed_out,
             duration_ms: start.elapsed().as_millis() as u64,
         }

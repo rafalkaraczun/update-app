@@ -54,6 +54,25 @@ exists in the confirm dialog, the scheduler never uses it. Closing the window ke
 in the tray; "Quit" is in the tray menu. Autostart uses the OS login mechanism (registry Run
 key on Windows, LaunchAgent on macOS) and starts minimised.
 
+## Version register
+
+Tab "Version register" / `updatehub software`: everything installed with its version, **including past
+versions** and the period they were seen. When a vulnerability is announced:
+
+```
+updatehub software --scan                         # take a snapshot now
+updatehub software xz --from 5.6.0 --below 5.6.2  # was an affected version ever here?
+updatehub software --csv > register.csv
+```
+
+- Sources: installed programs / `.app` bundles, the operating system version, every available package
+  manager, VS Code extensions, and `pip list` of the Python found on PATH.
+- The app scans once a day, after upgrades and after scheduled checks (CLI: `--scan` or `updatehub auto`).
+- History starts at the first scan. A version that came and went between two scans is not seen.
+- Project dependencies and virtual environments are not recorded (see the Projects tab for those).
+- A version that cannot be compared reliably is listed as "check manually" rather than hidden.
+- A failed scan of a source leaves its history unchanged. Everything stays in the local `history.db`.
+
 ## Unused applications
 
 Tab "Unused" / `updatehub unused [--days N]`: apps that have not been opened for a year (adjustable).

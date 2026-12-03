@@ -9,7 +9,7 @@ use std::path::Path;
 use std::sync::Mutex;
 
 pub struct History {
-    conn: Mutex<Connection>,
+    pub(crate) conn: Mutex<Connection>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -50,6 +50,23 @@ CREATE TABLE IF NOT EXISTS operations(
   origin TEXT NOT NULL, status TEXT NOT NULL, message TEXT NOT NULL, commands TEXT NOT NULL);
 ";
 
+/// One quoted CSV cell.
+pub(crate) fn csv_cell(s: &str) -> String {
+    // A cell starting with = + - @ (or tab/CR) is run as a formula by Excel: prefix it.
+    let guard = if s.starts_with(['=', '+', '-', '@', '\t', '\r']) { "'" } else { "" };
+    format!("\"{guard}{}\"", s.replace('"', "\"\""))
+}
+
+const MAX_LOGGED: usize = 256 * 1024;
+
+fn clip(s: &str) -> &str {
+    let mut end = s.len().min(MAX_LOGGED);
+    while !s.is_char_boundary(end) {
+        end -= 1;
+    }
+    &s[..end]
+}
+
 fn now() -> String {
     chrono::Local::now().to_rfc3339()
 }
@@ -61,12 +78,14 @@ impl History {
         }
         let conn = Connection::open(path)?;
         conn.execute_batch(SCHEMA)?;
+        conn.execute_batch(crate::ledger::SCHEMA)?;
         Ok(Self { conn: Mutex::new(conn) })
     }
 
     pub fn in_memory() -> Result<Self> {
         let conn = Connection::open_in_memory()?;
         conn.execute_batch(SCHEMA)?;
+        conn.execute_batch(crate::ledger::SCHEMA)?;
         Ok(Self { conn: Mutex::new(conn) })
     }
 
@@ -77,7 +96,7 @@ impl History {
              VALUES(?,?,?,?,?,?,?,?)",
             params![
                 now(), spec.adapter, spec.display(), out.exit_code, out.timed_out as i32,
-                out.duration_ms as i64, out.stdout, out.stderr
+                out.duration_ms as i64, clip(&out.stdout), clip(&out.stderr)
             ],
         );
     }
@@ -132,11 +151,7 @@ impl History {
     }
 
     pub fn operations_csv(&self, limit: usize) -> Result<String> {
-        fn esc(s: &str) -> String {
-            // A cell starting with = + - @ (or tab/CR) is run as a formula by Excel: prefix it.
-            let guard = if s.starts_with(['=', '+', '-', '@', '\t', '\r']) { "'" } else { "" };
-            format!("\"{guard}{}\"", s.replace('"', "\"\""))
-        }
+        use csv_cell as esc;
         let mut out = String::from("ts,adapter,package,from,to,origin,status,message,commands\n");
         for o in self.recent_operations(limit)? {
             out.push_str(&[

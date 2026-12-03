@@ -16,6 +16,7 @@ use updatehub_core::history::{CommandRecord, OperationRecord};
 use updatehub_core::model::Outdated;
 use updatehub_core::projects::ProjectReport;
 use updatehub_core::inventory::{Inventory, VersionHint};
+use updatehub_core::ledger::{RecordSummary, SoftwareQuery, SoftwareRow, SourceStatus};
 use updatehub_core::usage::UnusedReport;
 use updatehub_core::scheduler::CycleOutcome;
 
@@ -173,6 +174,9 @@ async fn upgrade(
     let results = spawn_blocking(move || e.upgrade(&items, kind, UpgradeOpts { dry_run, ignore_running }))
         .await
         .map_err(err)?;
+    if !dry_run {
+        record_in_background(state.0.clone());
+    }
     // Tell the user when the window is not in front (hidden in the tray or another app focused).
     let focused = app.get_webview_window("main").and_then(|w| w.is_focused().ok()).unwrap_or(false);
     if cfg.schedule.notifications && !focused {
@@ -265,6 +269,39 @@ async fn version_hints(state: State<'_, AppState>, apps: Vec<(String, String, St
     spawn_blocking(move || e.version_hints(&apps)).await.map_err(err)
 }
 
+#[derive(serde::Serialize)]
+struct Register {
+    rows: Vec<SoftwareRow>,
+    sources: Vec<SourceStatus>,
+}
+
+/// Search in the version register (local database only).
+#[tauri::command]
+async fn software_search(state: State<'_, AppState>, query: SoftwareQuery) -> Result<Register, String> {
+    let e = state.0.clone();
+    spawn_blocking(move || Ok(Register { rows: e.history.search_software(&query).map_err(err)?, sources: e.history.software_sources().map_err(err)? }))
+        .await
+        .map_err(err)?
+}
+
+/// Scans everything installed (read-only) and adds the result to the register.
+#[tauri::command]
+async fn software_record(state: State<'_, AppState>) -> Result<RecordSummary, String> {
+    let e = state.0.clone();
+    spawn_blocking(move || e.record_software().map_err(err)).await.map_err(err)?
+}
+
+#[tauri::command]
+fn software_csv(state: State<'_, AppState>, query: SoftwareQuery) -> Result<String, String> {
+    state.0.history.software_csv(&query).map_err(err)
+}
+
+fn record_in_background(engine: Arc<Engine>) {
+    std::thread::spawn(move || {
+        let _ = engine.record_software();
+    });
+}
+
 #[tauri::command]
 fn get_config(state: State<'_, AppState>) -> Config {
     state.0.config()
@@ -308,7 +345,7 @@ fn main() {
         .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, Some(vec!["--minimized"])))
         .manage(AppState(engine.clone()))
         .invoke_handler(tauri::generate_handler![
-            check_all, upgrade, scan_projects, unused_apps, inventory, version_hints, rollbackable_ops, rollback, check_app_update, install_app_update, get_config, set_config, operations, command_log, operations_csv
+            check_all, upgrade, scan_projects, unused_apps, inventory, version_hints, software_search, software_record, software_csv, rollbackable_ops, rollback, check_app_update, install_app_update, get_config, set_config, operations, command_log, operations_csv
         ])
         .on_window_event(|window, event| {
             // Closing the window keeps UpdateHub alive in the tray (Quit is in the tray menu).
@@ -357,6 +394,19 @@ fn main() {
             #[cfg(target_os = "macos")]
             let _ = handle.notification().request_permission();
 
+            // Version register: once a day, whether or not scheduled checks are on.
+            let reg = engine.clone();
+            std::thread::spawn(move || {
+                std::thread::sleep(Duration::from_secs(20));
+                loop {
+                    // Wall-clock age from the database, so time spent asleep counts too.
+                    if reg.software_record_due(24) {
+                        let _ = reg.record_software();
+                    }
+                    std::thread::sleep(Duration::from_secs(15 * 60));
+                }
+            });
+
             // Scheduler loop: check at start, then every `check_interval_hours`.
             // Upgrades happen only through policies + the gates in `run_cycle`.
             let (h, e) = (handle.clone(), engine.clone());
@@ -375,6 +425,7 @@ fn main() {
                     let every = Duration::from_secs(u64::from(cfg.check_interval_hours.max(1)) * 3600);
                     if last.elapsed() >= every {
                         run_cycle_and_publish(&h, &e, true, true);
+                        record_in_background(e.clone());
                         last = Instant::now();
                     }
                 }

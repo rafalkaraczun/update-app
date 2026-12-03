@@ -3,9 +3,11 @@
 //! updatehub auto [--dry-run] [--json]
 //! updatehub scan [path...] [--osv] [--no-audit] [--json]
 //! updatehub history [--csv] [--limit N]
+//! updatehub software [text] [--scan] [--from V] [--below V] [--present] [--csv|--json]
 
 use anyhow::{bail, Result};
 use updatehub_core::engine::{AdapterState, Engine, UpgradeKind, UpgradeOpts};
+use updatehub_core::ledger::SoftwareQuery;
 use updatehub_core::model::Outdated;
 
 const HELP: &str = "UpdateHub CLI
@@ -19,6 +21,8 @@ USAGE:
   updatehub rollback <operation-id> [--dry-run]            put a package back to the version before that upgrade
   updatehub unused [--days N] [--json]                     apps not opened for N days (default 365); report only
   updatehub history [--csv] [--limit N]
+  updatehub software [text] [--scan] [--from V] [--below V] [--present] [--csv|--json]
+                                                           register of installed versions, past and present
 
 Upgrades run only on explicit command. Use --dry-run to see the exact commands.";
 
@@ -109,6 +113,9 @@ fn run() -> Result<()> {
             // Honours the master switch, per-package policies, service window, battery, metered.
             let now = chrono::Local::now().time();
             let out = engine.run_cycle(now, true, flag("--dry-run"));
+            if let Err(e) = engine.record_software() {
+                eprintln!("version register not updated: {e:#}");
+            }
             if json {
                 println!("{}", serde_json::to_string_pretty(&out)?);
             } else {
@@ -183,6 +190,44 @@ fn run() -> Result<()> {
             }
             if matches!(r.status.as_str(), "failed" | "refused") {
                 std::process::exit(1);
+            }
+        }
+        "software" => {
+            if flag("--scan") {
+                let s = engine.record_software()?;
+                eprintln!("scanned {} source(s): {} present, {} new, {} gone", s.sources_ok, s.present, s.added, s.removed);
+                if !s.failed.is_empty() {
+                    eprintln!("FAILED (history of these left unchanged): {}", s.failed.join(", "));
+                }
+            }
+            let value = |f: &str| args.iter().position(|a| a == f).and_then(|i| args.get(i + 1)).cloned().unwrap_or_default();
+            let mut text = vec![];
+            let mut rest = args[1..].iter();
+            while let Some(a) = rest.next() {
+                if a == "--from" || a == "--below" {
+                    rest.next();
+                } else if !a.starts_with("--") {
+                    text.push(a.as_str());
+                }
+            }
+            let q = SoftwareQuery { text: text.join(" "), from: value("--from"), below: value("--below"), present_only: flag("--present") };
+            if flag("--csv") {
+                print!("{}", engine.history.software_csv(&q)?);
+                return Ok(());
+            }
+            let rows = engine.history.search_software(&q)?;
+            if json {
+                println!("{}", serde_json::to_string_pretty(&rows)?);
+            } else {
+                let day = |s: &str| s.chars().take(10).collect::<String>();
+                for r in &rows {
+                    let state = r.removed_at.as_deref().map_or("present".to_string(), |t| format!("gone {}", day(t)));
+                    println!("{:<10} {:<44} {:<22} {} .. {}  {}{}", r.source, r.name, r.version, day(&r.first_seen), day(&r.last_seen), state, if r.check_manually { "  [check version manually]" } else { "" });
+                }
+                println!("{} entr(ies)", rows.len());
+                if rows.is_empty() && engine.history.software_sources()?.is_empty() {
+                    println!("The register is empty: run `updatehub software --scan` first.");
+                }
             }
         }
         "unused" => {

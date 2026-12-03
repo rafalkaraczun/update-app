@@ -5,6 +5,7 @@ pub mod engine;
 pub mod exec;
 pub mod history;
 pub mod inventory;
+pub mod ledger;
 pub mod model;
 pub mod pathenv;
 pub mod policy;
