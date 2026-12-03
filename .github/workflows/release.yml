@@ -1,13 +1,15 @@
 name: Release
 
 # Builds installers (.msi/.exe on Windows, .dmg/.app on macOS) when a version tag is pushed.
-# NOT YET RUN: the workflow has been written but not exercised on GitHub (see RELEASING.md).
 # Without the secrets below the builds are unsigned.
 
 on:
   push:
     tags: ["v*"]
   workflow_dispatch:
+
+permissions:
+  contents: write # needed to create the release and upload the installers
 
 jobs:
   build:
@@ -19,16 +21,16 @@ jobs:
             args: ""
           - os: macos-latest
             args: "--target aarch64-apple-darwin"
-          - os: macos-13
+          - os: macos-latest # Intel build, cross-compiled (the Intel runners are being retired)
             args: "--target x86_64-apple-darwin"
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ startsWith(matrix.os, 'macos') && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
       - uses: Swatinem/rust-cache@v2
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
@@ -59,24 +61,46 @@ jobs:
           $conf.bundle.windows = @{ certificateThumbprint = $env:WINDOWS_CERT_THUMBPRINT; digestAlgorithm = "sha256"; timestampUrl = "http://timestamp.digicert.com" }
           $conf | ConvertTo-Json -Depth 20 | Set-Content src-tauri/tauri.conf.json
 
-      - uses: tauri-apps/tauri-action@v0
+      # macOS signing + notarization (optional): Developer ID certificate as base64 .p12.
+      # Only non-empty values are exported: an empty APPLE_CERTIFICATE makes the bundler fail.
+      # Without a certificate the app is signed ad hoc ("-"), which Apple Silicon requires at least.
+      - name: Configure macOS signing
+        if: startsWith(matrix.os, 'macos')
+        shell: bash
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # Signs the auto-update packages (see RELEASING.md). Optional until the updater is enabled.
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-          # macOS signing + notarization (optional): Developer ID certificate as base64 .p12.
           APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
           APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
           APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          for v in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID; do
+            if [ -n "${!v}" ]; then printf '%s<<__END__
+%s
+__END__
+' "$v" "${!v}" >> "$GITHUB_ENV"; fi
+          done
+          if [ -z "$APPLE_SIGNING_IDENTITY" ]; then echo "APPLE_SIGNING_IDENTITY=-" >> "$GITHUB_ENV"; fi
+
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Signs the auto-update packages (see RELEASING.md). Optional until the updater is enabled.
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           projectPath: .
+          tauriScript: ui/node_modules/.bin/tauri
           tagName: ${{ github.ref_name }}
           releaseName: "UpdateHub ${{ github.ref_name }}"
-          releaseDraft: true
+          releaseBody: |
+            Windows: download `*-setup.exe`. macOS: `*aarch64.dmg` for Apple Silicon, `*x64.dmg` for Intel.
+
+            The builds are not signed by a trusted developer certificate. Windows SmartScreen: More info -> Run anyway.
+            macOS: after copying to Applications run `xattr -cr /Applications/UpdateHub.app`.
+            The macOS version has not been tested on real hardware yet.
+          releaseDraft: false
           prerelease: false
           # Only produce signed update artifacts (latest.json) when the signing key is configured.
           args: ${{ matrix.args }}
