@@ -13,6 +13,9 @@ Then open the repository -> **Releases** and download:
 | macOS | `UpdateHub_<version>_*.dmg` (aarch64 = Apple Silicon, x64 = Intel) |
 
 ### Windows
+
+**Full step-by-step guide from a fresh machine (tools, build, install, troubleshooting): [WINDOWS.md](WINDOWS.md).**
+
 1. Double-click the `.exe`. The installer is unsigned, so SmartScreen may warn:
    **More info -> Run anyway**.
 2. It installs per user; no administrator rights are needed.
