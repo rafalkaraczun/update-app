@@ -10,7 +10,9 @@ one block at a time. Lines starting with `#` are comments, you do not type them.
 
 1. Check your processor: Apple menu -> **About This Mac** (Apple M1/M2/M3/M4 or Intel).
 2. Download [Apple Silicon](https://github.com/rafalkaraczun/update-app/releases/download/v0.1.0/UpdateHub_0.1.0_aarch64.dmg) or [Intel](https://github.com/rafalkaraczun/update-app/releases/download/v0.1.0/UpdateHub_0.1.0_x64.dmg)
-   (all files: [Releases page](https://github.com/rafalkaraczun/update-app/releases/latest)).
+   (all files: [Releases page](https://github.com/rafalkaraczun/update-app/releases)).
+   These links are version 0.1.0. If the Releases page shows a newer version with `.dmg` files, take that one
+   (0.1.1 adds automatic data backups).
 3. Open the `.dmg`, drag UpdateHub to **Applications**, then in Terminal:
 
 ```bash
@@ -111,7 +113,7 @@ When it finishes you will see "Finished ... bundles". The results are here:
 | What | Where |
 |---|---|
 | The app | `target/release/bundle/macos/UpdateHub.app` |
-| Disk image | `target/release/bundle/dmg/UpdateHub_0.1.0_<arch>.dmg` |
+| Disk image | `target/release/bundle/dmg/UpdateHub_0.1.1_<arch>.dmg` |
 
 If only the `.dmg` step fails, the `.app` is still there and that is all you need.
 

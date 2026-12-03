@@ -1,7 +1,8 @@
 # Releasing UpdateHub
 
 Release `v0.1.0` was built by the release workflow (Windows, macOS Apple Silicon and Intel). The downloaded
-files have not been installed and tested.
+files have not been installed and tested. For `v0.1.1` the Windows files were published; the macOS jobs
+were cancelled because GitHub assigned no macOS runner (use "Re-run failed jobs" on that run).
 
 Earlier status: the Windows installers (`.msi` and NSIS `.exe`, both unsigned) were built locally and the
 release executable was run to confirm it renders its embedded UI. They were not installed. The macOS build, code signing, notarization

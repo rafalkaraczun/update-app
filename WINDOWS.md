@@ -7,7 +7,7 @@ installer needs it.
 
 ## Quick way: ready installer (no tools needed)
 
-Download **[UpdateHub_0.1.0_x64-setup.exe](https://github.com/rafalkaraczun/update-app/releases/download/v0.1.0/UpdateHub_0.1.0_x64-setup.exe)**
+Download **[UpdateHub_0.1.1_x64-setup.exe](https://github.com/rafalkaraczun/update-app/releases/download/v0.1.1/UpdateHub_0.1.1_x64-setup.exe)**
 (or pick a file on the [Releases page](https://github.com/rafalkaraczun/update-app/releases/latest)), then continue at [step 4](#4-install-and-open-it).
 
 ## Building it yourself
@@ -104,8 +104,8 @@ The first build takes a while. At the end it lists the finished bundles:
 
 | What | Where |
 |---|---|
-| Installer (recommended) | `target\release\bundle\nsis\UpdateHub_0.1.0_x64-setup.exe` |
-| MSI installer | `target\release\bundle\msi\UpdateHub_0.1.0_x64_en-US.msi` |
+| Installer (recommended) | `target\release\bundle\nsis\UpdateHub_0.1.1_x64-setup.exe` |
+| MSI installer | `target\release\bundle\msi\UpdateHub_0.1.1_x64_en-US.msi` |
 
 The `-setup.exe` file also works on other Windows PCs: copy it there, no build tools needed.
 
@@ -116,7 +116,7 @@ The `-setup.exe` file also works on other Windows PCs: copy it there, no build t
 Double-click the downloaded `-setup.exe`. If you built it yourself:
 
 ```powershell
-.\target\release\bundle\nsis\UpdateHub_0.1.0_x64-setup.exe
+.\target\release\bundle\nsis\UpdateHub_0.1.1_x64-setup.exe
 ```
 
  The installer is **not signed**, so SmartScreen may warn:
@@ -180,7 +180,7 @@ cd $HOME\update-app
 git pull
 cd ui; npm.cmd ci; cd ..
 .\ui\node_modules\.bin\tauri.cmd build
-.\target\release\bundle\nsis\UpdateHub_0.1.0_x64-setup.exe
+.\target\release\bundle\nsis\UpdateHub_0.1.1_x64-setup.exe
 ```
 
 Your settings, history and version register are kept (they live in `%APPDATA%\UpdateHub`, and a backup copy
