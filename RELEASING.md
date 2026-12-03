@@ -1,6 +1,9 @@
 # Releasing UpdateHub
 
-Status: the Windows installers (`.msi` and NSIS `.exe`, both unsigned) were built locally and the
+Release `v0.1.0` was built by the release workflow (Windows, macOS Apple Silicon and Intel). The downloaded
+files have not been installed and tested.
+
+Earlier status: the Windows installers (`.msi` and NSIS `.exe`, both unsigned) were built locally and the
 release executable was run to confirm it renders its embedded UI. They were not installed. The macOS build, code signing, notarization
 and the auto-update flow have been **written but not run** (no Mac, no certificates, no update
 server were available). Treat them as a checklist to verify on the first release.

@@ -1,6 +1,6 @@
 # Installing UpdateHub on a new machine
 
-Two ways: **A) download a ready installer** (needs a published release) or **B) build it yourself**.
+Two ways: **A) download a ready installer** from the [Releases page](https://github.com/rafalkaraczun/update-app/releases/latest) or **B) build it yourself**.
 
 ## A. Ready installer (GitHub Releases)
 

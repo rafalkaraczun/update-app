@@ -5,14 +5,17 @@ one block at a time. Lines starting with `#` are comments, you do not type them.
 You do **not** need to run PowerShell as administrator; Windows will ask for permission (UAC) when an
 installer needs it.
 
-There is no ready-made download yet (releases are only built when a version tag is pushed, and none has
-been published). So you build the installer once. On a fresh machine expect 30-60 minutes, mostly
+## Quick way: ready installer (no tools needed)
+
+Download **[UpdateHub_0.1.0_x64-setup.exe](https://github.com/rafalkaraczun/update-app/releases/download/v0.1.0/UpdateHub_0.1.0_x64-setup.exe)**
+(or pick a file on the [Releases page](https://github.com/rafalkaraczun/update-app/releases/latest)), then continue at [step 4](#4-install-and-open-it).
+
+## Building it yourself
+
+Steps 1-3 are only needed to build from source. On a fresh machine expect 30-60 minutes, mostly
 downloading and compiling, and about 15 GB of free disk space to be comfortable.
 
 Supported: Windows 11 and Windows 10 (64-bit).
-
-> Already have an installer file (`UpdateHub_0.1.0_x64-setup.exe`) built on another PC? Skip to
-> [step 4](#4-install-and-open-it): nothing else is needed on the new machine.
 
 ---
 
@@ -110,11 +113,13 @@ The `-setup.exe` file also works on other Windows PCs: copy it there, no build t
 
 ## 4. Install and open it
 
+Double-click the downloaded `-setup.exe`. If you built it yourself:
+
 ```powershell
 .\target\release\bundle\nsis\UpdateHub_0.1.0_x64-setup.exe
 ```
 
-(or double-click the file). The installer is **not signed**, so SmartScreen may warn:
+ The installer is **not signed**, so SmartScreen may warn:
 **More info -> Run anyway**. It installs for your user only.
 
 Start **UpdateHub** from the Start menu. It lives in the **system tray** (next to the clock, possibly behind

@@ -5,7 +5,7 @@ on a real Mac. This list is what to try first and what to report back.
 
 ## 0. Get the app
 
-Follow [MACOS.md](MACOS.md) (build it yourself; no ready-made `.dmg` exists yet). It is unsigned:
+Follow [MACOS.md](MACOS.md) (ready `.dmg` on the Releases page, or build it yourself). It is not notarized:
 right-click -> Open, or `xattr -cr /Applications/UpdateHub.app`.
 
 ## 1. Quick CLI check (no GUI, 2 minutes)

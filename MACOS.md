@@ -6,8 +6,24 @@ one block at a time. Lines starting with `#` are comments, you do not type them.
 > macOS support has not been tested on a real Mac yet. After step 6, please also go through
 > [MACOS-TEST.md](MACOS-TEST.md) and report what does not work.
 
-There is no ready-made macOS download yet (releases are only built when a version tag is pushed, and none
-has been published). So you build the app once on your Mac. It takes about 15-25 minutes the first time,
+## Quick way: ready download (no tools needed)
+
+1. Check your processor: Apple menu -> **About This Mac** (Apple M1/M2/M3/M4 or Intel).
+2. Download [Apple Silicon](https://github.com/rafalkaraczun/update-app/releases/download/v0.1.0/UpdateHub_0.1.0_aarch64.dmg) or [Intel](https://github.com/rafalkaraczun/update-app/releases/download/v0.1.0/UpdateHub_0.1.0_x64.dmg)
+   (all files: [Releases page](https://github.com/rafalkaraczun/update-app/releases/latest)).
+3. Open the `.dmg`, drag UpdateHub to **Applications**, then in Terminal:
+
+```bash
+xattr -cr /Applications/UpdateHub.app
+open /Applications/UpdateHub.app
+```
+
+The `xattr` line is needed because the app is not signed with an Apple developer certificate.
+Then continue at [step 5](#5-first-use).
+
+## Building it yourself
+
+Steps 1-4 are only needed to build from source. It takes about 15-25 minutes the first time,
 most of it waiting for the compiler.
 
 Supported: macOS 11 or newer, Apple Silicon (M1/M2/M3/M4) and Intel.
