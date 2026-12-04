@@ -6,6 +6,20 @@ one block at a time. Lines starting with `#` are comments, you do not type them.
 > macOS support has not been tested on a real Mac yet. After step 6, please also go through
 > [MACOS-TEST.md](MACOS-TEST.md) and report what does not work.
 
+## With Claude Code (it does the steps with you)
+
+```bash
+curl -fsSL https://claude.ai/install.sh | bash     # installs Claude Code, once; then open a new Terminal window
+xcode-select --install                             # once; gives you git. Click Install and wait
+git clone https://github.com/rafalkaraczun/update-app.git ~/update-app
+cd ~/update-app
+claude
+```
+
+Then write: **build and install UpdateHub on this Mac**. Claude Code reads [CLAUDE.md](CLAUDE.md) from the
+folder, which tells it what to check, build, install and test. If you already cloned the code, just
+`cd ~/update-app && git pull && claude`.
+
 ## Quick way: ready download (no tools needed)
 
 1. Check your processor: Apple menu -> **About This Mac** (Apple M1/M2/M3/M4 or Intel).
