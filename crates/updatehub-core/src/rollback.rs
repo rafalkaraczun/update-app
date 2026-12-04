@@ -3,7 +3,7 @@
 //! For the others the snapshot taken before the series stays as a record only.
 //! A rollback is always an explicit user action and is logged like any other operation.
 
-use crate::engine::{Engine, OpResult};
+use crate::engine::{failure_text, Engine, OpResult};
 use crate::model::{ChangeKind, Outdated};
 
 impl Engine {
@@ -88,6 +88,8 @@ impl Engine {
             self.history.log_operation(ad, pkg, now_v, back_v, "rollback", "needs-elevation", msg, &lines);
             return Self::rollback_result(ad, pkg, now_v, back_v, "needs-elevation", lines, msg);
         }
+        let lock = self.manager_lock(a.id());
+        let _turn = lock.lock().unwrap_or_else(|e| e.into_inner());
         // Safety net: snapshot before changing anything, like for upgrades.
         if let Err(e) = self.write_snapshot(a) {
             let msg = format!("snapshot failed, rollback aborted: {e:#}");
@@ -97,7 +99,7 @@ impl Engine {
         for c in &cmds {
             let out = self.runner.run(c);
             if !out.success() {
-                let msg = if out.timed_out { "timeout".to_string() } else { format!("exit {:?}: {}", out.exit_code, out.stderr.trim()) };
+                let msg = failure_text(&out);
                 self.history.log_operation(ad, pkg, now_v, back_v, "rollback", "failed", &msg, &lines);
                 return Self::rollback_result(ad, pkg, now_v, back_v, "failed", lines, &msg);
             }

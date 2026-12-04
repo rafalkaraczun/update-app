@@ -2,15 +2,16 @@
 
 use crate::adapter::PackageAdapter;
 use crate::config::{data_dir, Config, Mode};
-use crate::exec::{CommandRunner, LoggedRunner, RealRunner};
+use crate::exec::{CommandOutput, CommandRunner, LoggedRunner, RealRunner};
 use crate::history::History;
 use crate::model::Outdated;
 use crate::policy::{self, Authorization, Decision};
 use crate::running;
 use anyhow::Result;
 use serde::Serialize;
+use std::collections::HashMap;
 use std::path::PathBuf;
-use std::sync::{Arc, RwLock};
+use std::sync::{Arc, Mutex, RwLock};
 
 pub struct Engine {
     pub(crate) adapters: Vec<Box<dyn PackageAdapter>>,
@@ -19,6 +20,8 @@ pub struct Engine {
     config: RwLock<Config>,
     pub(crate) dir: PathBuf,
     elevated: std::sync::OnceLock<bool>,
+    /// One lock per package manager, held while it changes anything.
+    manager_locks: Mutex<HashMap<String, Arc<Mutex<()>>>>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -110,7 +113,16 @@ impl Engine {
         adapters: Vec<Box<dyn PackageAdapter>>, runner: Arc<dyn CommandRunner>,
         history: Arc<History>, config: Config, dir: PathBuf,
     ) -> Self {
-        Self { adapters, runner, history, config: RwLock::new(config), dir, elevated: std::sync::OnceLock::new() }
+        Self {
+            adapters, runner, history, config: RwLock::new(config), dir,
+            elevated: std::sync::OnceLock::new(), manager_locks: Mutex::default(),
+        }
+    }
+
+    /// Managers do not cope with two changes at once (Homebrew fails with "already locked"), and a
+    /// scheduled run can coincide with a click. Take this before changing anything.
+    pub(crate) fn manager_lock(&self, id: &str) -> Arc<Mutex<()>> {
+        self.manager_locks.lock().unwrap_or_else(|e| e.into_inner()).entry(id.to_string()).or_default().clone()
     }
 
     pub fn config(&self) -> Config {
@@ -270,6 +282,9 @@ impl Engine {
         if authorized.is_empty() {
             return results;
         }
+        // Wait for any other run of this manager inside this process to finish.
+        let lock = self.manager_lock(a.id());
+        let _turn = (!dry_run).then(|| lock.lock().unwrap_or_else(|e| e.into_inner()));
         // Snapshot before every series. If it fails, this adapter's upgrades are aborted.
         if !dry_run {
             match self.write_snapshot(a) {
@@ -307,11 +322,7 @@ impl Engine {
             for c in &cmds {
                 let out = r.run(c);
                 if !out.success() {
-                    failure = Some(if out.timed_out {
-                        "timeout".to_string()
-                    } else {
-                        format!("exit {:?}: {}", out.exit_code, out.stderr.trim())
-                    });
+                    failure = Some(failure_text(&out));
                     break;
                 }
             }
@@ -377,6 +388,26 @@ impl Engine {
             out
         })
     }
+}
+
+/// Why a command failed, short enough to read in a table. Managers print pages of warnings before
+/// the actual error, so start at the first "Error:" line; the command log keeps the full output.
+pub fn failure_text(out: &CommandOutput) -> String {
+    if out.timed_out {
+        return "timeout".to_string();
+    }
+    let all = out.stderr.trim();
+    let lines: Vec<&str> = all.lines().collect();
+    let reason = match lines.iter().position(|l| l.starts_with("Error:")) {
+        Some(i) => lines[i..].join("\n"),
+        None => all.to_string(),
+    };
+    let hint = if reason.contains("process has already locked") {
+        "another Homebrew process is still working. Wait for it to finish, then retry.\n"
+    } else {
+        ""
+    };
+    format!("exit {:?}: {hint}{reason}", out.exit_code)
 }
 
 /// A package id or version is passed to package managers as a separate argument (never through a

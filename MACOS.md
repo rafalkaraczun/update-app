@@ -219,6 +219,9 @@ Quit the app, drag `UpdateHub.app` from Applications to the Trash. Optionally de
 | Build fails with a Rust error | Run `rustup update stable` and retry; if it still fails send me the last 30 lines. |
 | App says "damaged" / "unidentified developer" | `xattr -cr /Applications/UpdateHub.app`, then open it again. |
 | Homebrew (or npm, cargo...) is greyed out inside the app but works in Terminal | UpdateHub asks your login shell for its `PATH` at start. Send me the output of `which brew npm cargo` and `echo $SHELL`. |
+| Upgrade fails with `process has already locked .../Cellar/...` | Another `brew` is still running (a Terminal window, or an upgrade left running after UpdateHub was quit). `pgrep -fl brew` shows it; wait for it to finish (or restart the Mac), then retry. |
+| `The following taps are not trusted` | Homebrew ignores packages from those third-party taps. If you installed them on purpose, run the `brew trust --formula ...` / `--cask ...` command printed in the warning. |
+| Intel Mac: upgrades are very slow | Homebrew no longer builds ready packages for Intel, so some are compiled from source. Leave UpdateHub running until it reports a result. |
 | No notifications | System Settings -> Notifications -> UpdateHub -> Allow. |
 | macOS asks to let UpdateHub access Documents / Desktop | Only happens if you add project folders there in the Projects tab (read-only scan). Allow or pick another folder. |
 | Dock icon does nothing | Click the menu-bar icon -> Open UpdateHub, and tell me; this was added but is untested. |

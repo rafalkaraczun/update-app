@@ -103,7 +103,9 @@ impl PackageAdapter for Brew {
 
     fn upgrade_commands(&self, p: &Outdated) -> Vec<CommandSpec> {
         let flag = if p.kind.as_deref() == Some("cask") { "--cask" } else { "--formula" };
-        vec![CommandSpec::new(ID, "brew", &["upgrade", flag, &p.id]).with_timeout(UPGRADE_TIMEOUT)]
+        // Without a ready-made bottle (Intel Macs) Homebrew compiles from source, which takes long;
+        // killing it halfway is worse than waiting.
+        vec![CommandSpec::new(ID, "brew", &["upgrade", flag, &p.id]).with_timeout(UPGRADE_TIMEOUT * 4)]
     }
 
     fn snapshot(&self, r: &dyn CommandRunner) -> Result<String> {

@@ -47,7 +47,7 @@ th.sortable { cursor: pointer; user-select: none; }
 td.empty { text-align: center; color: var(--muted); padding: 30px; }
 .mono, code, pre { font-family: "Cascadia Mono", Consolas, Menlo, monospace; font-size: 12.5px; }
 .muted { color: var(--muted); } .small { font-size: 12px; }
-.err-text { color: var(--bad); }
+.err-text { color: var(--bad); white-space: pre-wrap; }
 .badge { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 11.5px; background: var(--code); border: 1px solid var(--border); }
 .badge.patch, .badge.st-success { color: var(--ok); }
 .badge.minor, .badge.st-dry-run, .badge.st-unverified { color: var(--warn); }
